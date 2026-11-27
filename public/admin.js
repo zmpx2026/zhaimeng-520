@@ -1,4 +1,4 @@
-import { $, api, el, icon, formatRelative, formatCount, setBusy, showError, avatarNode } from './js/utils.js?v=20261127h';
+import { $, api, el, icon, formatRelative, formatCount, setBusy, showError, avatarNode, compressImage } from './js/utils.js?v=20261127l';
 
 const loginSection = $('#adminLogin');
 const dashboard = $('#adminDashboard');
@@ -264,10 +264,20 @@ function renderUsers(users) {
     ip.appendChild(el('span', '', `IP ${user.lastIp || '未知'}`));
     info.appendChild(ip);
     row.appendChild(info);
+    const actions = el('div', 'admin-user-actions');
+    const edit = el('button', 'admin-tool-btn', '编辑');
+    edit.type = 'button';
+    edit.addEventListener('click', () => editUser(user));
+    actions.appendChild(edit);
     const reset = el('button', 'admin-tool-btn', '重置密码');
     reset.type = 'button';
     reset.addEventListener('click', () => resetPassword(user));
-    row.appendChild(reset);
+    actions.appendChild(reset);
+    const del = el('button', 'admin-tool-btn danger', '删除');
+    del.type = 'button';
+    del.addEventListener('click', () => deleteUser(user));
+    actions.appendChild(del);
+    row.appendChild(actions);
     list.appendChild(row);
   });
 }
@@ -277,6 +287,112 @@ function formatFull(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function editUser(user) {
+  const modal = el('div', 'modal');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  const backdrop = el('div', 'modal-backdrop');
+  backdrop.addEventListener('click', () => modal.remove());
+  modal.appendChild(backdrop);
+
+  const sheet = el('div', 'sheet admin-edit-sheet');
+  const head = el('div', 'sheet-head');
+  const title = el('div');
+  title.appendChild(el('span', 'eyebrow', 'EDIT MEMBER'));
+  title.appendChild(el('h2', '', '编辑成员'));
+  head.appendChild(title);
+  const closeBtn = el('button', 'sheet-close');
+  closeBtn.type = 'button';
+  closeBtn.appendChild(icon('close'));
+  closeBtn.addEventListener('click', () => modal.remove());
+  head.appendChild(closeBtn);
+  sheet.appendChild(head);
+
+  let avatarData = null;
+  const avatarBox = el('div', 'admin-edit-avatar');
+  let preview = avatarNode(user, 'avatar admin-edit-avatar-img');
+  const pickBtn = el('button', 'admin-edit-pick');
+  pickBtn.type = 'button';
+  pickBtn.appendChild(preview);
+  pickBtn.appendChild(el('span', 'admin-edit-hint', '点击更换头像'));
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = 'image/*';
+  file.hidden = true;
+  pickBtn.addEventListener('click', () => file.click());
+  file.addEventListener('change', async (event) => {
+    const picked = event.target.files?.[0];
+    event.target.value = '';
+    if (!picked) return;
+    try {
+      avatarData = await compressImage(picked, { square: true, maxSize: 256, quality: 0.82 });
+      const next = avatarNode({ nickname: nameInput.value.trim() || user.nickname, avatar: avatarData }, 'avatar admin-edit-avatar-img');
+      preview.replaceWith(next);
+      preview = next;
+      toast('新头像已选择，记得点保存');
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+  avatarBox.append(pickBtn, file);
+  sheet.appendChild(avatarBox);
+
+  const field = el('label', 'field');
+  field.appendChild(el('span', 'field-label', '网名'));
+  const wrap = el('span', 'input-wrap');
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.maxLength = 16;
+  nameInput.value = user.nickname;
+  wrap.appendChild(nameInput);
+  field.appendChild(wrap);
+  sheet.appendChild(field);
+
+  const actions = el('div', 'admin-edit-actions');
+  const cancel = el('button', 'btn btn-ghost', '取消');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => modal.remove());
+  const save = el('button', 'btn btn-primary', '保存修改');
+  save.type = 'button';
+  save.addEventListener('click', async () => {
+    const nickname = nameInput.value.trim();
+    if (Array.from(nickname).length < 2) {
+      toast('网名至少需要 2 个字符', true);
+      nameInput.focus();
+      return;
+    }
+    setBusy(save, true, '保存中…');
+    try {
+      await api(`/api/admin/users/${user.id}`, { method: 'PUT', body: { nickname, avatar: avatarData || undefined } });
+      toast('成员资料已更新');
+      modal.remove();
+      await loadOverview();
+    } catch (error) {
+      if (error.status === 401) showLogin();
+      toast(error.message, true);
+    } finally {
+      setBusy(save, false);
+    }
+  });
+  actions.append(cancel, save);
+  sheet.appendChild(actions);
+
+  modal.appendChild(sheet);
+  document.body.appendChild(modal);
+}
+
+async function deleteUser(user) {
+  if (!window.confirm(`确定删除成员「${user.nickname}」吗？TA 的动态、评论和图片会一起删除，无法恢复。`)) return;
+  try {
+    await api(`/api/admin/users/${user.id}`, { method: 'DELETE' });
+    toast(`成员「${user.nickname}」已删除`);
+    await loadOverview();
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    toast(error.message, true);
+  }
 }
 
 async function resetPassword(user) {

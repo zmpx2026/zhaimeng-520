@@ -1008,6 +1008,46 @@ app.post('/api/admin/users/:id/password', requireAdmin, async (req, res) => {
   return ok(res, { reset: true, userId: user.id });
 });
 
+app.put('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  const user = db.users.find((item) => item.id === req.params.id);
+  if (!user) return fail(res, 404, 'NOT_FOUND', '用户不存在');
+  if (typeof req.body?.nickname === 'string') {
+    const nickname = normalizeNickname(req.body.nickname);
+    if (!validNickname(nickname)) return fail(res, 400, 'BAD_NICKNAME', '网名需为 2–16 个字符，支持中英文、数字、常用符号与 Emoji');
+    const key = nicknameKey(nickname);
+    if (db.users.some((item) => item.id !== user.id && item.nicknameKey === key)) {
+      return fail(res, 409, 'NICKNAME_TAKEN', '这个网名已经有其他成员在用了');
+    }
+    user.nickname = nickname;
+    user.nicknameKey = key;
+  }
+  let oldAvatar = null;
+  if (req.body?.avatar) {
+    const saved = await saveImage(req.body.avatar, 'avatar');
+    if (saved.error) return fail(res, 400, 'BAD_IMAGE', saved.error);
+    oldAvatar = user.avatar;
+    user.avatar = saved.url;
+  }
+  await saveDb();
+  if (oldAvatar) await deleteUpload(oldAvatar);
+  return ok(res, { user: publicUser(user) });
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  const index = db.users.findIndex((item) => item.id === req.params.id);
+  if (index === -1) return fail(res, 404, 'NOT_FOUND', '用户不存在');
+  if (db.users.length <= 1) return fail(res, 400, 'LAST_USER', '至少要保留一个成员');
+  const [user] = db.users.splice(index, 1);
+  const posts = db.checkins.filter((item) => item.userId === user.id);
+  const postIds = new Set(posts.map((item) => item.id));
+  db.checkins = db.checkins.filter((item) => item.userId !== user.id);
+  db.comments = db.comments.filter((item) => item.userId !== user.id && !postIds.has(item.checkinId));
+  await saveDb();
+  for (const post of posts) await deleteUpload(post.image);
+  await deleteUpload(user.avatar);
+  return ok(res, { deleted: true, posts: posts.length });
+});
+
 /* -------------------------------- static -------------------------------- */
 
 if (pgStore) {
