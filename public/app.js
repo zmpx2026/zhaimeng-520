@@ -1,8 +1,8 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
-} from './js/utils.js?v=20261127i';
-import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127i';
+} from './js/utils.js?v=20261127j';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127j';
 
 const state = {
   user: null,
@@ -481,6 +481,58 @@ function cycleTheme() {
   toast(`已切换到${meta.label}主题`);
 }
 
+/* ------------------------------- leaderboard ------------------------------ */
+
+async function openLeaderboard() {
+  const view = $('#leaderboardView');
+  if (!view) return;
+  view.classList.remove('hidden');
+  document.body.classList.add('modal-open');
+  view.scrollTop = 0;
+  const list = $('#lbList');
+  list.textContent = '';
+  const loading = el('div', 'lb-loading', '正在统计大家的点赞…');
+  list.appendChild(loading);
+  try {
+    const data = await api('/api/leaderboard');
+    renderLeaderboard(data.leaderboard || []);
+  } catch (error) {
+    list.textContent = '';
+    list.appendChild(el('div', 'lb-empty', error.message || '读取失败，请稍后再试'));
+  }
+}
+
+function closeLeaderboard() {
+  const view = $('#leaderboardView');
+  if (!view) return;
+  view.classList.add('hidden');
+  if (!document.querySelector('.modal:not(.hidden)')) document.body.classList.remove('modal-open');
+}
+
+function renderLeaderboard(rows) {
+  const list = $('#lbList');
+  list.textContent = '';
+  if (!rows.length) {
+    list.appendChild(el('div', 'lb-empty', '还没有成员上榜，发布动态收获点赞吧。'));
+    return;
+  }
+  rows.forEach((row) => {
+    const card = el('div', 'lb-row');
+    const rank = el('span', `lb-rank ${row.rank <= 3 ? 'r' + row.rank : ''}`, String(row.rank));
+    card.appendChild(rank);
+    card.appendChild(avatarNode(row, 'avatar lb-avatar'));
+    const info = el('span', 'lb-info');
+    info.appendChild(el('strong', '', row.nickname));
+    info.appendChild(el('small', '', row.location ? row.location : '未设置归属地'));
+    card.appendChild(info);
+    const likes = el('span', 'lb-likes');
+    likes.appendChild(icon('heart'));
+    likes.appendChild(el('b', '', formatCount(row.likes)));
+    card.appendChild(likes);
+    list.appendChild(card);
+  });
+}
+
 /* -------------------------------- profile -------------------------------- */
 
 function openProfile() {
@@ -586,6 +638,8 @@ function bindEvents() {
   $('#avatarInput').addEventListener('change', (event) => handleAvatar(event.target.files?.[0]));
   $('#logoutBtn').addEventListener('click', logout);
   $('#themeBtn').addEventListener('click', cycleTheme);
+  $('#leaderboardBtn').addEventListener('click', openLeaderboard);
+  $('#lbBack').addEventListener('click', closeLeaderboard);
   $('#saveLocationBtn').addEventListener('click', saveLocation);
 
   document.addEventListener('click', (event) => {

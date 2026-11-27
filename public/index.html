@@ -9,7 +9,7 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/social.css?v=20261127i">
+  <link rel="stylesheet" href="/social.css?v=20261127j">
 </head>
 <body class="social-body welcome-open">
   <svg class="svg-sprite" aria-hidden="true">
@@ -27,6 +27,7 @@
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9H5Z"/><path d="m17 9 4 6M21 9l-4 6"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3M12 13v4M9 21h6M10 17h4"/></symbol>
     <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.2 6 10.2a6 6 0 0 1-12 0C6 9.2 12 3 12 3Z"/></symbol>
     <symbol id="i-location" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.6"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M9 12h10"/></symbol>
@@ -174,6 +175,11 @@
           <span class="pin-label"><svg><use href="#i-sparkle"/></svg> 宅萌飘雪</span>
           <p id="appAnnouncement">雪落无声，认真生活的你值得被看见。</p>
         </div>
+        <button id="leaderboardBtn" class="lb-entry" type="button">
+          <span class="lb-entry-icon"><svg><use href="#i-trophy"/></svg></span>
+          <span class="lb-entry-text">点击进入宅萌飘雪好友点赞排行榜</span>
+          <svg class="lb-entry-chev"><use href="#i-chevron"/></svg>
+        </button>
         <div id="feedList" class="post-list" aria-live="polite"></div>
         <div class="feed-end">你已经看完啦，去记录今天的美好吧 ✦</div>
       </div>
@@ -185,6 +191,24 @@
     </button>
 
     <footer class="app-footer"><span>© 2026 宅萌飘雪</span><span class="dot"></span><span>愿每一次认真，都被温柔看见</span></footer>
+  </section>
+
+  <section id="leaderboardView" class="lb-view hidden" role="dialog" aria-modal="true" aria-label="点赞排行榜">
+    <header class="lb-header">
+      <button id="lbBack" class="lb-back" type="button" aria-label="返回">
+        <svg><use href="#i-chevron"/></svg>
+      </button>
+      <span>点赞排行榜</span>
+      <span class="lb-spacer"></span>
+    </header>
+    <div class="lb-body">
+      <div class="lb-hero">
+        <p class="lb-kicker">LOVE RANKING</p>
+        <h2>宅萌飘雪好友点赞排行榜</h2>
+        <p class="lb-sub">按收到的点赞总数从高到低排列</p>
+      </div>
+      <div id="lbList" class="lb-list"></div>
+    </div>
   </section>
 
   <div id="composeModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="composeTitle">
@@ -288,7 +312,7 @@
 
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   <audio id="bgm" src="/audio/snowfall.mp3" loop preload="none"></audio>
-  <script src="/enter.js?v=20261127i" defer></script>
-  <script src="/app.js?v=20261127i" type="module"></script>
+  <script src="/enter.js?v=20261127j" defer></script>
+  <script src="/app.js?v=20261127j" type="module"></script>
 </body>
 </html>

@@ -706,6 +706,30 @@ app.post('/api/me/location', requireUser, async (req, res) => {
   return ok(res, { user: publicUser(req.user) });
 });
 
+app.get('/api/leaderboard', async (req, res) => {
+  const rows = db.users.map((user) => {
+    const posts = db.checkins.filter((item) => item.userId === user.id);
+    const likes = posts.reduce((sum, item) => sum + (Number(item.likeCount) || 0), 0);
+    let location = user.location || '';
+    if (!location) {
+      const latest = [...posts].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+      location = formatLocation(latest?.location) || '';
+    }
+    return {
+      id: user.id,
+      nickname: user.nickname,
+      avatar: user.avatar || null,
+      location,
+      likes,
+      posts: posts.length,
+    };
+  })
+    .sort((a, b) => b.likes - a.likes || b.posts - a.posts || a.nickname.localeCompare(b.nickname, 'zh-CN'))
+    .slice(0, 100)
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+  return ok(res, { leaderboard: rows, total: db.users.length });
+});
+
 /* -------------------------------- checkins ------------------------------- */
 
 app.get('/api/checkins', async (req, res) => {
