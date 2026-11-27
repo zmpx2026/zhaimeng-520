@@ -575,7 +575,7 @@ async function deleteUpload(url) {
 
 /* --------------------------------- site/* --------------------------------- site --------------------------------- */
 
-app.get('/api/health', (req, res) => ok(res, { status: 'ok', storage: pgStore ? 'postgres' : 'file', time: nowIso() }));
+app.get('/api/health', (req, res) => ok(res, { status: 'ok', storage: pgStore ? 'postgres' : 'file', rev: (process.env.RENDER_GIT_COMMIT || '').slice(0, 7), time: nowIso() }));
 
 app.get('/api/site', (req, res) => {
   return ok(res, {
