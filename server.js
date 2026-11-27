@@ -1050,15 +1050,40 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
 
 /* -------------------------------- static -------------------------------- */
 
+/* 图片热缓存：同一张图第二次被请求时直接走内存，省掉一次数据库往返 */
+const imageCache = new Map();
+const IMAGE_CACHE_MAX_BYTES = 48 * 1024 * 1024;
+let imageCacheBytes = 0;
+function rememberImage(name, row) {
+  if (!row || !row.buffer || row.buffer.length > 6 * 1024 * 1024) return;
+  imageCache.set(name, row);
+  imageCacheBytes += row.buffer.length;
+  while (imageCacheBytes > IMAGE_CACHE_MAX_BYTES && imageCache.size) {
+    const [key, old] = imageCache.entries().next().value;
+    imageCache.delete(key);
+    imageCacheBytes -= old.buffer.length;
+  }
+}
+
 if (pgStore) {
   app.get('/uploads/:name', async (req, res, next) => {
     try {
       const name = path.basename(req.params.name);
-      const row = await pgStore.getImage(name);
-      if (!row) return res.status(404).type('text/plain').send('Not found');
-      res.setHeader('Content-Type', row.mime);
+      const etag = '"' + name + '"';
+      res.setHeader('ETag', etag);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', IS_PROD ? 'public, max-age=31536000, immutable' : 'no-store');
+      if (req.headers['if-none-match'] === etag) return res.status(304).end();
+      let row = imageCache.get(name);
+      if (row) {
+        imageCache.delete(name);
+        imageCache.set(name, row);
+      } else {
+        row = await pgStore.getImage(name);
+        if (!row) return res.status(404).type('text/plain').send('Not found');
+        rememberImage(name, row);
+      }
+      res.setHeader('Content-Type', row.mime);
       return res.send(row.buffer);
     } catch (error) {
       return next(error);

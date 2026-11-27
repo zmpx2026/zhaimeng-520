@@ -640,3 +640,39 @@ html[data-theme="blue"] .lb-view { background: #eef4fb; }
 html[data-theme="blue"] .lb-header { background: rgba(248,252,255,.88); border-bottom-color: rgba(70,130,190,.16); }
 html[data-theme="blue"] .lb-row { background: #fff; }
 html[data-theme="blue"] .lb-header, html[data-theme="blue"] .lb-hero h2 { color: #1a2430; }
+
+
+/* ================= 微信轻量模式（wx-lite） =================
+   微信 X5 / WKWebView 上淡化毛玻璃与大面积动画，显著降低卡顿，
+   版式与配色保持不变。 */
+html.wx-lite .login-panel,
+html.wx-lite .welcome-card,
+html.wx-lite .topbar,
+html.wx-lite .gaokao,
+html.wx-lite .modal-backdrop,
+html.wx-lite .image-preview button,
+html.wx-lite .image-loading,
+html.wx-lite .lightbox,
+html.wx-lite .toast,
+html.wx-lite .lb-header {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.wx-lite .petal-layer { display: none !important; }
+html.wx-lite .post { animation: none !important; }
+html.wx-lite .post-image { transition: none; }
+html.wx-lite .post-image-wrap:hover .post-image { transform: none; }
+html.wx-lite .welcome-card,
+html.wx-lite .gaokao { animation-duration: .35s !important; }
+html.wx-lite .login-panel,
+html.wx-lite .welcome-card,
+html.wx-lite .gaokao { box-shadow: 0 8px 24px rgba(190,120,150,.14), inset 0 1px 0 #fff; }
+html.wx-lite .snow-dot { box-shadow: none; }
+
+/* 微信里列表滚动更顺：减少 hover 与阴影带来的重绘 */
+@media (max-width: 768px) {
+  html.wx-lite .post-actions { transition: none; }
+  html.wx-lite .compose-fab { box-shadow: 0 6px 16px rgba(226,124,164,.28); }
+}
+html.wx-lite .art-sparkle { animation: none; opacity: .65; }

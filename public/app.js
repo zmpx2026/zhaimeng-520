@@ -18,7 +18,11 @@ const state = {
 };
 
 const bgm = $('#bgm');
-bgm.volume = 0.95;
+const BGM_SRC = bgm.getAttribute('src') || '/audio/snowfall.mp3';
+bgm.volume = 0.8;
+let musicWanted = false;
+let musicRecoverTimer = 0;
+let musicRecoverCount = 0;
 
 const THEMES = [
   { key: 'light', label: '浅色', icon: 'i-sun' },
@@ -40,7 +44,8 @@ function init() {
 
 function initPetals() {
   const layer = $('#petalLayer');
-  if (!layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!layer || document.documentElement.classList.contains('wx-lite')) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const count = window.innerWidth < 700 ? 15 : 24;
   for (let i = 0; i < count; i += 1) {
     const isSnow = i % 5 === 0;
@@ -140,12 +145,36 @@ async function enterSite() {
 }
 
 async function playMusic() {
-  bgm.volume = 0.95;
-  await bgm.play();
+  musicWanted = true;
+  bgm.volume = 0.8;
+  try {
+    await bgm.play();
+  } catch (error) {
+    musicWanted = false;
+    updateMusicUi();
+    throw error;
+  }
   updateMusicUi();
 }
 
-function updateMusicUi() {
+/* 网络抖动或微信后台切换导致中断时，自动续播（最多 3 次，避免死循环） */
+function recoverMusic() {
+  if (!musicWanted || musicRecoverTimer) return;
+  musicRecoverTimer = window.setTimeout(() => {
+    musicRecoverTimer = 0;
+    if (!musicWanted) return;
+    musicRecoverCount += 1;
+    if (musicRecoverCount > 3) {
+      toast('音乐加载不太顺，点右上角音乐按钮可重新开启', 'error', 3600);
+      return;
+    }
+    bgm.src = BGM_SRC + '?r=' + Date.now();
+    bgm.load();
+    bgm.play().catch(() => {});
+  }, 1200);
+}
+
+function updateMusicUi(labelText) {
   state.musicOn = !bgm.paused;
   ['#loginMusicBtn', '#musicBtn'].forEach((selector) => {
     const btn = $(selector);
@@ -155,13 +184,14 @@ function updateMusicUi() {
     btn.setAttribute('aria-pressed', state.musicOn ? 'true' : 'false');
   });
   const label = $('#musicState');
-  if (label) label.textContent = state.musicOn ? '播放中' : '已暂停';
+  if (label) label.textContent = labelText || (state.musicOn ? '播放中' : '已暂停');
 }
 
 async function toggleMusic() {
   if (bgm.paused) {
     try { await playMusic(); } catch { toast('音乐播放失败，请稍后再试', 'error'); }
   } else {
+    musicWanted = false;
     bgm.pause();
     updateMusicUi();
   }
@@ -628,8 +658,16 @@ function bindEvents() {
   $('#loginMusicBtn').addEventListener('click', toggleMusic);
   $('#musicBtn').addEventListener('click', toggleMusic);
   $('#profileMusicRow').addEventListener('click', toggleMusic);
-  bgm.addEventListener('play', updateMusicUi);
-  bgm.addEventListener('pause', updateMusicUi);
+  bgm.addEventListener('play', () => updateMusicUi());
+  bgm.addEventListener('playing', () => { musicRecoverCount = 0; updateMusicUi(); });
+  bgm.addEventListener('pause', () => { if (!document.hidden) updateMusicUi(); });
+  bgm.addEventListener('waiting', () => { if (musicWanted) updateMusicUi('缓冲中'); });
+  bgm.addEventListener('stalled', recoverMusic);
+  bgm.addEventListener('error', recoverMusic);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (musicWanted && bgm.paused) bgm.play().catch(() => updateMusicUi());
+  });
 
   $('#avatarBtn').addEventListener('click', openProfile);
   $('#composeBtn').addEventListener('click', openCompose);

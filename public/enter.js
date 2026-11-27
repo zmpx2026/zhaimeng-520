@@ -4,6 +4,15 @@ try {
   if (savedTheme === 'dark' || savedTheme === 'blue') document.documentElement.setAttribute('data-theme', savedTheme);
 } catch (e) { /* ignore */ }
 
+/* 微信内置浏览器：提前打标记，启用轻量渲染（少模糊、少动画），明显减轻卡顿 */
+try {
+  var zmUa = navigator.userAgent || '';
+  if (/MicroMessenger/i.test(zmUa)) {
+    document.documentElement.classList.add('wx-lite');
+    if (/iPhone|iPad|iPod/i.test(zmUa)) document.documentElement.classList.add('wx-ios');
+  }
+} catch (e) { /* ignore */ }
+
 var GAOKAO_DAY = new Date(2027, 5, 7, 0, 0, 0);
 
 function updateGaokao() {
