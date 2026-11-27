@@ -165,6 +165,16 @@ export function isImageFile(file) {
   return file && /^image\/(jpeg|png|webp|gif|heic|heif)$/i.test(file.type);
 }
 
+const webpSupported = (() => {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 1; c.height = 1;
+    return c.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch {
+    return false;
+  }
+})();
+
 export async function compressImage(file, { maxSize = 1800, quality = 0.84, square = false, maxBytes = 4.6 * 1024 * 1024 } = {}) {
   if (!file) throw new Error('请选择图片');
   if (!file.type.startsWith('image/')) throw new Error('请选择图片文件');
@@ -201,7 +211,7 @@ export async function compressImage(file, { maxSize = 1800, quality = 0.84, squa
       targetW = Math.max(1, Math.round(sw * scale));
       targetH = Math.max(1, Math.round(sh * scale));
     } else {
-      targetW = Math.min(640, Math.max(256, sw));
+      targetW = Math.min(256, Math.max(96, sw));
       targetH = targetW;
     }
     const canvas = document.createElement('canvas');
@@ -216,10 +226,17 @@ export async function compressImage(file, { maxSize = 1800, quality = 0.84, squa
     if (source.close) source.close();
 
     let q = quality;
-    let dataUrl = canvas.toDataURL('image/jpeg', q);
+    const encode = (qualityValue) => {
+      if (webpSupported) {
+        const webp = canvas.toDataURL('image/webp', qualityValue);
+        if (webp.startsWith('data:image/webp')) return webp;
+      }
+      return canvas.toDataURL('image/jpeg', qualityValue);
+    };
+    let dataUrl = encode(q);
     while (dataUrl.length * 0.75 > maxBytes && q > 0.5) {
       q -= 0.08;
-      dataUrl = canvas.toDataURL('image/jpeg', q);
+      dataUrl = encode(q);
     }
     if (dataUrl === 'data:,' || !dataUrl.startsWith('data:image/')) throw new Error('图片处理失败，请换一张试试');
     return dataUrl;

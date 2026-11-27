@@ -1,8 +1,8 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
-} from './js/utils.js?v=20261127f';
-import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127f';
+} from './js/utils.js?v=20261127h';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127h';
 
 const state = {
   user: null,
@@ -220,7 +220,7 @@ function initLoginAvatar() {
     event.target.value = '';
     if (!file) return;
     try {
-      const dataUrl = await compressImage(file, { square: true, maxSize: 256, quality: 0.86 });
+      const dataUrl = await compressImage(file, { square: true, maxSize: 256, quality: 0.82 });
       applyLoginAvatar({ value: dataUrl });
     } catch (error) {
       toast(error.message, 'error');
@@ -393,7 +393,7 @@ async function handleComposeImage(file) {
   $('#imagePreview').classList.add('hidden');
   $('#imageLoading').classList.remove('hidden');
   try {
-    const dataUrl = await compressImage(file, { maxSize: 1800, quality: 0.86 });
+    const dataUrl = await compressImage(file, { maxSize: 1280, quality: 0.8 });
     state.composeImage = dataUrl;
     $('#previewImage').src = dataUrl;
     $('#imagePreview').classList.remove('hidden');
@@ -479,7 +479,7 @@ async function handleAvatar(file) {
   const node = $('#profileAvatar');
   node.style.opacity = '.45';
   try {
-    const dataUrl = await compressImage(file, { square: true, maxSize: 640, quality: 0.86 });
+    const dataUrl = await compressImage(file, { square: true, maxSize: 256, quality: 0.82 });
     const data = await api('/api/me/avatar', { method: 'POST', body: { image: dataUrl } });
     state.user = data.user;
     state.checkins.forEach((item) => {

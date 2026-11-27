@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import path from 'node:path';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -46,6 +47,7 @@ const secret = await loadSecret();
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(compression({ threshold: 512 }));
 app.use(securityHeaders);
 app.use(express.json({ limit: '8mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
@@ -922,7 +924,7 @@ if (pgStore) {
       if (!row) return res.status(404).type('text/plain').send('Not found');
       res.setHeader('Content-Type', row.mime);
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Cache-Control', IS_PROD ? 'public, max-age=2592000, immutable' : 'no-store');
+      res.setHeader('Cache-Control', IS_PROD ? 'public, max-age=31536000, immutable' : 'no-store');
       return res.send(row.buffer);
     } catch (error) {
       return next(error);
