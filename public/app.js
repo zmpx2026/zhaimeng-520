@@ -1,8 +1,8 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
-} from './js/utils.js?v=20261127h';
-import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127h';
+} from './js/utils.js?v=20261127i';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127i';
 
 const state = {
   user: null,
@@ -20,6 +20,12 @@ const state = {
 const bgm = $('#bgm');
 bgm.volume = 0.95;
 
+const THEMES = [
+  { key: 'light', label: '浅色', icon: 'i-sun' },
+  { key: 'dark', label: '深色', icon: 'i-moon' },
+  { key: 'blue', label: '浅蓝', icon: 'i-drop' },
+];
+
 init();
 
 function init() {
@@ -27,6 +33,7 @@ function init() {
   initPetals();
   initLoginAvatar();
   bindEvents();
+  applyTheme(currentTheme());
   window.__zmBooted = true;
   boot();
 }
@@ -446,6 +453,34 @@ async function submitCompose(event) {
   }
 }
 
+/* --------------------------------- theme --------------------------------- */
+
+function currentTheme() {
+  const key = document.documentElement.dataset.theme;
+  return THEMES.some((item) => item.key === key) ? key : 'light';
+}
+
+function applyTheme(key) {
+  const meta = THEMES.find((item) => item.key === key) || THEMES[0];
+  if (meta.key === 'light') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = meta.key;
+  const btn = $('#themeBtn');
+  if (btn) {
+    const use = btn.querySelector('use');
+    if (use) use.setAttribute('href', '#' + meta.icon);
+    btn.setAttribute('aria-label', `切换主题（当前：${meta.label}）`);
+  }
+  try { localStorage.setItem('zm-theme', meta.key); } catch { /* ignore */ }
+}
+
+function cycleTheme() {
+  const order = THEMES.map((item) => item.key);
+  const next = order[(order.indexOf(currentTheme()) + 1) % order.length];
+  applyTheme(next);
+  const meta = THEMES.find((item) => item.key === next);
+  toast(`已切换到${meta.label}主题`);
+}
+
 /* -------------------------------- profile -------------------------------- */
 
 function openProfile() {
@@ -550,6 +585,7 @@ function bindEvents() {
   $('#changeAvatarBtn').addEventListener('click', () => $('#avatarInput').click());
   $('#avatarInput').addEventListener('change', (event) => handleAvatar(event.target.files?.[0]));
   $('#logoutBtn').addEventListener('click', logout);
+  $('#themeBtn').addEventListener('click', cycleTheme);
   $('#saveLocationBtn').addEventListener('click', saveLocation);
 
   document.addEventListener('click', (event) => {

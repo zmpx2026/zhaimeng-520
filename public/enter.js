@@ -1,4 +1,9 @@
 /* 欢迎页兜底：脚本加载失败时也能进入登录页 */
+try {
+  var savedTheme = localStorage.getItem('zm-theme');
+  if (savedTheme === 'dark' || savedTheme === 'blue') document.documentElement.setAttribute('data-theme', savedTheme);
+} catch (e) { /* ignore */ }
+
 var GAOKAO_DAY = new Date(2027, 5, 7, 0, 0, 0);
 
 function updateGaokao() {

@@ -9,7 +9,7 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/social.css?v=20261127h">
+  <link rel="stylesheet" href="/social.css?v=20261127i">
 </head>
 <body class="social-body welcome-open">
   <svg class="svg-sprite" aria-hidden="true">
@@ -25,6 +25,9 @@
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9H5Z"/><path d="m17 9 4 6M21 9l-4 6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.2 6 10.2a6 6 0 0 1-12 0C6 9.2 12 3 12 3Z"/></symbol>
     <symbol id="i-location" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.6"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M9 12h10"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></symbol>
@@ -152,6 +155,9 @@
         </div>
       </div>
       <div class="feed-header-actions">
+        <button id="themeBtn" class="header-icon-btn theme-btn" type="button" aria-label="切换主题（当前：浅色）">
+          <svg><use href="#i-sun"/></svg>
+        </button>
         <button id="musicBtn" class="header-icon-btn" type="button" aria-label="播放或暂停音乐" aria-pressed="true">
           <span class="sound-bars"><i></i><i></i><i></i><i></i></span>
         </button>
@@ -282,7 +288,7 @@
 
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   <audio id="bgm" src="/audio/snowfall.mp3" loop preload="none"></audio>
-  <script src="/enter.js?v=20261127h" defer></script>
-  <script src="/app.js?v=20261127h" type="module"></script>
+  <script src="/enter.js?v=20261127i" defer></script>
+  <script src="/app.js?v=20261127i" type="module"></script>
 </body>
 </html>
