@@ -51,6 +51,8 @@ async function loadOverview() {
     updatePreview();
     $('#savedState').textContent = '已同步';
     $('#savedState').classList.remove('unsaved');
+    const adminIp = $('#adminIpHint');
+    if (adminIp) adminIp.textContent = data.adminIp || '—';
     renderBans(data.settings.bannedIps || []);
     const limitInput = $('#dailyLimitInput');
     if (limitInput) limitInput.value = String(data.settings.dailyPostLimit || 5);
