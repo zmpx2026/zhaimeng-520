@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { buildDemoDb } from './scripts/demo-data.js';
+import { createPgStore } from './pg-store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -24,6 +25,20 @@ const MOODS = new Set(['study', 'life', 'food', 'game', 'other']);
 const DEFAULT_ANNOUNCEMENT = '雪落无声，认真生活的你值得被看见。欢迎来到宅萌飘雪的小屋，今天也要好好打卡呀。';
 
 await fsp.mkdir(UPLOAD_DIR, { recursive: true });
+
+const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+let pgStore = null;
+if (DATABASE_URL) {
+  const candidate = createPgStore(DATABASE_URL);
+  try {
+    await candidate.init();
+    pgStore = candidate;
+    console.log('[storage] 已连接 Postgres，动态与图片会持久保存');
+  } catch (error) {
+    console.error('[storage] Postgres 连接失败，暂时回退到本地文件存储：', error.message);
+    await candidate.close().catch(() => {});
+  }
+}
 
 const secret = await loadSecret();
 const app = express();
@@ -53,6 +68,13 @@ function newId() {
 }
 
 async function loadSecret() {
+  if (pgStore) {
+    const existing = await pgStore.readSecret('session');
+    if (existing) return existing;
+    const value = crypto.randomBytes(48).toString('base64url');
+    await pgStore.writeSecret('session', value);
+    return value;
+  }
   try {
     return await fsp.readFile(SECRET_FILE, 'utf8');
   } catch {
@@ -63,42 +85,58 @@ async function loadSecret() {
   }
 }
 
-async function loadDb() {
-  try {
-    const raw = await fsp.readFile(DB_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    parsed.users ||= [];
-    parsed.checkins ||= [];
-    parsed.comments ||= [];
-    parsed.settings ||= { announcement: DEFAULT_ANNOUNCEMENT };
-    parsed.settings.announcement ||= DEFAULT_ANNOUNCEMENT;
-    for (const checkin of parsed.checkins) {
-      if (!Array.isArray(checkin.likes)) checkin.likes = [];
-      if (!Number.isInteger(checkin.likeCount) || checkin.likeCount < 0) {
-        checkin.likeCount = checkin.likes.length;
-      }
-      if (!Number.isInteger(checkin.views) || checkin.views < 0) checkin.views = 0;
-      if (!Array.isArray(checkin.viewedBy)) checkin.viewedBy = [];
+function normalizeDb(parsed) {
+  parsed.users ||= [];
+  parsed.checkins ||= [];
+  parsed.comments ||= [];
+  parsed.settings ||= { announcement: DEFAULT_ANNOUNCEMENT };
+  parsed.settings.announcement ||= DEFAULT_ANNOUNCEMENT;
+  for (const checkin of parsed.checkins) {
+    if (!Array.isArray(checkin.likes)) checkin.likes = [];
+    if (!Number.isInteger(checkin.likeCount) || checkin.likeCount < 0) {
+      checkin.likeCount = checkin.likes.length;
     }
-    return parsed;
+    if (!Number.isInteger(checkin.views) || checkin.views < 0) checkin.views = 0;
+    if (!Array.isArray(checkin.viewedBy)) checkin.viewedBy = [];
+  }
+  return parsed;
+}
+
+async function persistFresh(fresh) {
+  if (pgStore) {
+    await pgStore.writeState(fresh);
+    return;
+  }
+  await fsp.mkdir(path.dirname(DB_FILE), { recursive: true });
+  await fsp.writeFile(DB_FILE, JSON.stringify(fresh, null, 2), 'utf8');
+}
+
+async function loadDb() {
+  let parsed = null;
+  try {
+    parsed = pgStore ? await pgStore.readState() : JSON.parse(await fsp.readFile(DB_FILE, 'utf8'));
   } catch (error) {
     if (error.code !== 'ENOENT') console.error('[db] 读取失败，已创建新数据文件：', error.message);
-    const fresh = {
-      meta: { version: 1, createdAt: nowIso() },
-      settings: { announcement: DEFAULT_ANNOUNCEMENT, updatedAt: nowIso() },
-      users: [],
-      checkins: [],
-      comments: [],
-    };
-    await fsp.mkdir(path.dirname(DB_FILE), { recursive: true });
-    await fsp.writeFile(DB_FILE, JSON.stringify(fresh, null, 2), 'utf8');
-    return fresh;
   }
+  if (parsed) return normalizeDb(parsed);
+  const fresh = {
+    meta: { version: 1, createdAt: nowIso() },
+    settings: { announcement: DEFAULT_ANNOUNCEMENT, updatedAt: nowIso() },
+    users: [],
+    checkins: [],
+    comments: [],
+  };
+  await persistFresh(fresh);
+  return fresh;
 }
 
 function saveDb() {
   const snapshot = JSON.stringify(db, null, 2);
   saveChain = saveChain.then(async () => {
+    if (pgStore) {
+      await pgStore.writeState(snapshot);
+      return;
+    }
     await fsp.mkdir(path.dirname(DB_FILE), { recursive: true });
     const tmp = `${DB_FILE}.${process.pid}.${Date.now()}.tmp`;
     await fsp.writeFile(tmp, snapshot, 'utf8');
@@ -109,7 +147,6 @@ function saveDb() {
   });
   return saveChain;
 }
-
 /* ------------------------------- security ------------------------------- */
 
 function securityHeaders(req, res, next) {
@@ -414,25 +451,35 @@ function parseImage(dataUrl) {
   return { buffer, ext };
 }
 
+const MIME_BY_EXT = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
 async function saveImage(dataUrl, prefix) {
   const parsed = parseImage(dataUrl);
   if (!parsed) return { error: '图片格式不支持，或图片超过 5MB' };
   const filename = `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${parsed.ext}`;
-  await fsp.writeFile(path.join(UPLOAD_DIR, filename), parsed.buffer);
+  if (pgStore) {
+    await pgStore.putImage(filename, MIME_BY_EXT[parsed.ext], parsed.buffer);
+  } else {
+    await fsp.writeFile(path.join(UPLOAD_DIR, filename), parsed.buffer);
+  }
   return { url: `/uploads/${filename}` };
 }
 
 async function deleteUpload(url) {
   if (typeof url !== 'string' || !url.startsWith('/uploads/')) return;
   const filename = path.basename(url);
+  if (pgStore) {
+    await pgStore.deleteImage(filename).catch(() => {});
+    return;
+  }
   const full = path.join(UPLOAD_DIR, filename);
   if (path.dirname(full) !== UPLOAD_DIR) return;
   await fsp.unlink(full).catch(() => {});
 }
 
-/* --------------------------------- site --------------------------------- */
+/* --------------------------------- site/* --------------------------------- site --------------------------------- */
 
-app.get('/api/health', (req, res) => ok(res, { status: 'ok', time: nowIso() }));
+app.get('/api/health', (req, res) => ok(res, { status: 'ok', storage: pgStore ? 'postgres' : 'file', time: nowIso() }));
 
 app.get('/api/site', (req, res) => {
   return ok(res, {
@@ -691,13 +738,28 @@ app.delete('/api/admin/comments/:id', requireAdmin, async (req, res) => {
 
 /* -------------------------------- static -------------------------------- */
 
-app.use('/uploads', express.static(UPLOAD_DIR, {
-  fallthrough: false,
-  maxAge: IS_PROD ? '30d' : 0,
-  immutable: IS_PROD,
-  setHeaders(res) { res.setHeader('X-Content-Type-Options', 'nosniff'); },
-}));
-
+if (pgStore) {
+  app.get('/uploads/:name', async (req, res, next) => {
+    try {
+      const name = path.basename(req.params.name);
+      const row = await pgStore.getImage(name);
+      if (!row) return res.status(404).type('text/plain').send('Not found');
+      res.setHeader('Content-Type', row.mime);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', IS_PROD ? 'public, max-age=2592000, immutable' : 'no-store');
+      return res.send(row.buffer);
+    } catch (error) {
+      return next(error);
+    }
+  });
+} else {
+  app.use('/uploads', express.static(UPLOAD_DIR, {
+    fallthrough: false,
+    maxAge: IS_PROD ? '30d' : 0,
+    immutable: IS_PROD,
+    setHeaders(res) { res.setHeader('X-Content-Type-Options', 'nosniff'); },
+  }));
+}
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html'],
   maxAge: IS_PROD ? '1h' : 0,

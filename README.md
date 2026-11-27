@@ -124,6 +124,18 @@ npm run reset:data
 
 线上数据目录为空时，服务会自动写入一套演示动态（5 位成员、11 条打卡、若干评论），
 演示账号：`雪团子` / `demo123456`。设置环境变量 `SEED_DEMO=0` 可以关闭这个行为。
+### 让数据长期保存（免费 Postgres）
+
+Render 免费实例没有持久磁盘，重新部署会把数据恢复成演示内容。
+配置一个免费 Postgres（例如 Neon、Supabase）后，动态、账号和图片都会存进数据库，重新部署也不会丢。
+
+1. 打开 <https://neon.com>，用 GitHub 登录，新建一个免费项目。
+2. 在项目的 Connect 面板复制连接串（形如 `postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require`）。
+3. 到 Render 服务的 `Environment`，新增环境变量 `DATABASE_URL`，粘贴这个连接串，保存。
+4. Render 会自动重新部署；打开 `/api/health`，看到 `"storage": "postgres"` 就说明接上了。
+
+服务启动时会自动建表（`app_state`、`app_secrets`、`uploads`），不需要手动执行 SQL。
+数据库连不上时会自动回退到本地文件存储，不会导致站点打不开。
 ### Docker
 
 ```bash
