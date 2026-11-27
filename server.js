@@ -940,7 +940,13 @@ app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html'],
   maxAge: IS_PROD ? '1h' : 0,
   setHeaders(res, filename) {
-    if (filename.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
+    if (filename.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-store');
+      return;
+    }
+    if (/\.(js|mjs|css|json|webmanifest)$/i.test(filename)) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
   },
 }));
 

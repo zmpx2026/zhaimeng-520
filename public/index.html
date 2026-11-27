@@ -9,7 +9,7 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/social.css">
+  <link rel="stylesheet" href="/social.css?v=20261127c">
 </head>
 <body class="social-body welcome-open">
   <svg class="svg-sprite" aria-hidden="true">
@@ -97,12 +97,12 @@
           <div class="avatar-pick" id="loginAvatarPick">
             <span class="avatar-pick-label">头像<span id="avatarPickState">必选</span></span>
             <div class="avatar-options" role="group" aria-label="设置头像">
-              <button type="button" class="avatar-option avatar-option-upload" id="loginAvatarUpload" aria-label="上传自己的头像">
-                <svg><use href="#i-camera"/></svg>
+              <label class="avatar-option avatar-option-upload" id="loginAvatarUpload" aria-label="上传自己的头像">
+                <input id="loginAvatarInput" class="avatar-file-input" type="file" accept="image/*">
+                <svg width="15" height="15" aria-hidden="true"><use href="#i-camera"/></svg>
                 <span class="avatar-upload-text" id="loginAvatarText">上传头像</span>
                 <img id="loginAvatarCustom" alt="" hidden>
-              </button>
-              <input id="loginAvatarInput" type="file" accept="image/*" hidden>
+              </label>
             </div>
           </div>
           <p class="form-hint"><svg><use href="#i-sparkle"/></svg> 首次使用的网名会自动创建账号，之后请用同一密码登录。</p>
@@ -275,6 +275,6 @@
 
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   <audio id="bgm" src="/audio/snowfall.mp3" loop preload="none"></audio>
-  <script src="/app.js" type="module"></script>
+  <script src="/app.js?v=20261127c" type="module"></script>
 </body>
 </html>

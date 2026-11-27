@@ -214,7 +214,6 @@ function initLoginAvatar() {
   const upload = $('#loginAvatarUpload');
   const input = $('#loginAvatarInput');
   if (!upload || !input) return;
-  upload.addEventListener('click', () => input.click());
   input.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
