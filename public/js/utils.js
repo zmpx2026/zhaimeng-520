@@ -70,6 +70,15 @@ export function setAvatar(container, user) {
   }
 }
 
+export function formatCount(value) {
+  const n = Number(value) || 0;
+  if (n < 1000) return String(n);
+  if (n < 10_000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1).replace(/\.0$/, '') + 'k';
+  const k = n / 1000;
+  const text = k >= 100 ? String(Math.round(k)) : k.toFixed(1).replace(/\.0$/, '');
+  return text + 'k';
+}
+
 export function formatRelative(iso) {
   if (!iso) return '';
   const date = new Date(iso);

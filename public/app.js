@@ -1,8 +1,8 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
-  toast, setBusy, showError, compressImage,
+  toast, setBusy, showError, compressImage, formatCount,
 } from './js/utils.js';
-import { renderPost, renderFeedEmpty, MOODS } from './js/render.js';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js';
 
 const state = {
   user: null,
@@ -14,6 +14,7 @@ const state = {
   mood: 'life',
   musicOn: false,
   entering: false,
+  loginAvatar: null,
 };
 
 const bgm = $('#bgm');
@@ -24,6 +25,7 @@ init();
 function init() {
   document.body.classList.add('welcome-open');
   initPetals();
+  initLoginAvatar();
   bindEvents();
   boot();
 }
@@ -163,7 +165,6 @@ function showLogin() {
   $('#appView').classList.add('hidden');
   $('#loginView').classList.remove('hidden');
   applySite(state.site);
-  window.setTimeout(() => $('#nicknameInput')?.focus(), 420);
 }
 
 async function showApp() {
@@ -180,6 +181,57 @@ async function showApp() {
 
 /* -------------------------------- login --------------------------------- */
 
+const AVATAR_STORE_KEY = 'zm-login-avatar';
+
+async function resolveLoginAvatar() {
+  const choice = state.loginAvatar;
+  if (!choice?.value) return null;
+  return choice.value;
+}
+
+function applyLoginAvatar(choice) {
+  state.loginAvatar = choice?.value ? { type: 'custom', value: choice.value } : null;
+  const upload = $('#loginAvatarUpload');
+  const custom = $('#loginAvatarCustom');
+  const text = $('#loginAvatarText');
+  if (upload) upload.classList.toggle('has-image', Boolean(state.loginAvatar));
+  if (custom) {
+    if (state.loginAvatar) {
+      custom.src = state.loginAvatar.value;
+      custom.hidden = false;
+    } else {
+      custom.removeAttribute('src');
+      custom.hidden = true;
+    }
+  }
+  if (text) text.hidden = Boolean(state.loginAvatar);
+  const badge = $('#avatarPickState');
+  if (badge) badge.textContent = state.loginAvatar ? '已设置' : '必选';
+  try { localStorage.setItem(AVATAR_STORE_KEY, JSON.stringify(state.loginAvatar)); } catch { /* ignore */ }
+}
+
+function initLoginAvatar() {
+  const upload = $('#loginAvatarUpload');
+  const input = $('#loginAvatarInput');
+  if (!upload || !input) return;
+  upload.addEventListener('click', () => input.click());
+  input.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImage(file, { square: true, maxSize: 256, quality: 0.86 });
+      applyLoginAvatar({ value: dataUrl });
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
+  try {
+    const saved = JSON.parse(localStorage.getItem(AVATAR_STORE_KEY) || 'null');
+    if (saved?.value) applyLoginAvatar(saved);
+  } catch { /* ignore */ }
+}
+
 async function submitLogin(event) {
   event.preventDefault();
   const nickname = $('#nicknameInput').value.trim();
@@ -188,10 +240,12 @@ async function submitLogin(event) {
   showError(errorNode, '');
   if (Array.from(nickname).length < 2) return showError(errorNode, '网名至少需要 2 个字符');
   if (password.length < 6) return showError(errorNode, '密码至少需要 6 位');
+  if (!state.loginAvatar) return showError(errorNode, '先上传一个头像再进去吧');
   const btn = $('#loginBtn');
   setBusy(btn, true, '正在进入…');
   try {
-    const data = await api('/api/auth/login', { method: 'POST', body: { nickname, password } });
+    const avatar = await resolveLoginAvatar().catch(() => null);
+    const data = await api('/api/auth/login', { method: 'POST', body: { nickname, password, avatar } });
     state.user = data.user;
     state.stats = data.stats;
     await loadFeed();
@@ -227,16 +281,15 @@ function renderFeed() {
   });
 }
 
-function toggleComments(id) {
-  if (state.commentsOpen.has(id)) state.commentsOpen.delete(id);
-  else state.commentsOpen.add(id);
-  renderFeed();
-  if (state.commentsOpen.has(id)) {
-    window.requestAnimationFrame(() => {
-      const post = document.querySelector(`[data-checkin-id="${CSS.escape(id)}"]`);
-      post?.querySelector('.comment-form input')?.focus({ preventScroll: true });
-    });
-  }
+function toggleComments(id, button) {
+  const open = !state.commentsOpen.has(id);
+  if (open) state.commentsOpen.add(id);
+  else state.commentsOpen.delete(id);
+  const post = document.querySelector(`[data-checkin-id="${CSS.escape(id)}"]`);
+  const section = post?.querySelector('.post-comments');
+  if (section) section.hidden = !open;
+  if (button) button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  // 不自动聚焦评论框：避免手机键盘弹起、页面被顶走
 }
 
 async function toggleLike(item, button) {
@@ -247,7 +300,7 @@ async function toggleLike(item, button) {
     button.classList.toggle('liked', item.liked);
     button.setAttribute('aria-pressed', item.liked ? 'true' : 'false');
     const count = button.querySelector('span');
-    if (count) count.textContent = String(item.likes || 0);
+    if (count) count.textContent = formatCount(item.likes);
     button.setAttribute('aria-label', `点赞，当前 ${item.likes || 0} 个赞`);
     const source = state.checkins.find((row) => row.id === item.id);
     if (source) { source.liked = item.liked; source.likes = item.likes; }
@@ -263,15 +316,28 @@ async function submitComment(item, value, input) {
     item.comments = item.comments || [];
     item.comments.push(data.comment);
     state.commentsOpen.add(item.id);
-    renderFeed();
-    window.requestAnimationFrame(() => {
-      const post = document.querySelector(`[data-checkin-id="${CSS.escape(item.id)}"]`);
-      post?.querySelector('.comment-form input')?.focus({ preventScroll: true });
-    });
+    appendCommentToDom(item, data.comment);
     toast('评论已送达');
   } catch (error) {
     toast(error.message, 'error');
-    input?.focus();
+    input?.blur();
+  }
+}
+
+function appendCommentToDom(item, comment) {
+  const post = document.querySelector(`[data-checkin-id="${CSS.escape(item.id)}"]`);
+  if (!post) return;
+  const section = post.querySelector('.post-comments');
+  if (section) section.hidden = false;
+  const list = post.querySelector('.comment-list');
+  if (!list) return;
+  list.querySelector('.comment-empty')?.remove();
+  list.appendChild(renderComment(comment));
+  const button = post.querySelector('.post-action[aria-expanded]');
+  if (button) {
+    button.setAttribute('aria-expanded', 'true');
+    const badge = button.querySelector('span');
+    if (badge) badge.textContent = formatCount(item.comments.length);
   }
 }
 

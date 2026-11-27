@@ -1,4 +1,4 @@
-import { el, icon, avatarNode, formatRelative } from './utils.js';
+import { el, icon, avatarNode, formatRelative, formatCount } from './utils.js';
 
 export const MOODS = {
   study: { label: '学习', emoji: '📖' },
@@ -19,6 +19,8 @@ export function renderPost(item, options) {
   meta.appendChild(el('strong', 'post-name', item.user.nickname));
   const mood = MOODS[item.mood] || MOODS.life;
   meta.appendChild(el('span', 'post-mood', `${mood.emoji} ${mood.label}`));
+  if (item.pinned) meta.appendChild(el('span', 'post-pin', '置顶'));
+  if (item.location) meta.appendChild(el('span', 'post-location', item.location));
   const time = document.createElement('time');
   time.className = 'post-time';
   time.dateTime = item.createdAt;
@@ -62,7 +64,7 @@ export function renderPost(item, options) {
   likeBtn.setAttribute('aria-pressed', item.liked ? 'true' : 'false');
   likeBtn.setAttribute('aria-label', `点赞，当前 ${item.likes || 0} 个赞`);
   likeBtn.appendChild(icon('heart'));
-  likeBtn.appendChild(el('span', '', String(item.likes || 0)));
+  likeBtn.appendChild(el('span', '', formatCount(item.likes)));
   likeBtn.addEventListener('click', () => onLike?.(item, likeBtn));
   actions.appendChild(likeBtn);
 
@@ -71,14 +73,14 @@ export function renderPost(item, options) {
   commentBtn.setAttribute('aria-label', `评论，当前 ${item.comments?.length || 0} 条`);
   commentBtn.setAttribute('aria-expanded', commentsOpen ? 'true' : 'false');
   commentBtn.appendChild(icon('chat'));
-  commentBtn.appendChild(el('span', '', String(item.comments?.length || 0)));
-  commentBtn.addEventListener('click', () => onToggleComments?.(item.id));
+  commentBtn.appendChild(el('span', '', formatCount(item.comments?.length || 0)));
+  commentBtn.addEventListener('click', () => onToggleComments?.(item.id, commentBtn));
   actions.appendChild(commentBtn);
 
   const views = el('span', 'post-action post-views');
   views.setAttribute('aria-label', `浏览量 ${item.views || 0}`);
   views.appendChild(icon('eye'));
-  views.appendChild(el('span', '', String(item.views || 0)));
+  views.appendChild(el('span', '', formatCount(item.views)));
   actions.appendChild(views);
   main.appendChild(actions);
 
@@ -88,20 +90,7 @@ export function renderPost(item, options) {
   const list = el('div', 'comment-list');
   if (item.comments?.length) {
     item.comments.forEach((comment) => {
-      const row = el('div', 'comment');
-      row.appendChild(avatarNode(comment.user, 'avatar comment-avatar'));
-      const body = el('div', 'comment-body');
-      const line = el('p', 'comment-line');
-      line.appendChild(el('strong', '', comment.user.nickname));
-      line.appendChild(document.createTextNode(comment.content));
-      body.appendChild(line);
-      const ctime = document.createElement('time');
-      ctime.className = 'comment-time';
-      ctime.dateTime = comment.createdAt;
-      ctime.textContent = formatRelative(comment.createdAt);
-      body.appendChild(ctime);
-      row.appendChild(body);
-      list.appendChild(row);
+      list.appendChild(renderComment(comment));
     });
   } else {
     list.appendChild(el('p', 'comment-empty', '还没有评论，来和小雪花说句话吧。'));
@@ -136,6 +125,23 @@ export function renderPost(item, options) {
   article.appendChild(main);
 
   return article;
+}
+
+export function renderComment(comment) {
+  const row = el('div', 'comment');
+  row.appendChild(avatarNode(comment.user, 'avatar comment-avatar'));
+  const body = el('div', 'comment-body');
+  const line = el('p', 'comment-line');
+  line.appendChild(el('strong', '', comment.user.nickname));
+  line.appendChild(document.createTextNode(comment.content));
+  body.appendChild(line);
+  const ctime = document.createElement('time');
+  ctime.className = 'comment-time';
+  ctime.dateTime = comment.createdAt;
+  ctime.textContent = formatRelative(comment.createdAt);
+  body.appendChild(ctime);
+  row.appendChild(body);
+  return row;
 }
 
 export function renderFeedEmpty(container, onCompose) {

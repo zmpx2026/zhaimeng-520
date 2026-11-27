@@ -22,6 +22,8 @@ const COOKIE_USER = 'zm_session';
 const COOKIE_ADMIN = 'zm_admin';
 
 const MOODS = new Set(['study', 'life', 'food', 'game', 'other']);
+const OWNER_ID = 'owner';
+const OWNER_USER = { id: OWNER_ID, nickname: '宅萌飘雪', avatar: '/assets/logo.svg', createdAt: '2026-01-01T00:00:00.000Z' };
 const DEFAULT_ANNOUNCEMENT = '雪落无声，认真生活的你值得被看见。欢迎来到宅萌飘雪的小屋，今天也要好好打卡呀。';
 
 await fsp.mkdir(UPLOAD_DIR, { recursive: true });
@@ -152,6 +154,52 @@ function saveDb() {
   });
   return saveChain;
 }
+/* --------------------------------- geo ---------------------------------- */
+
+const geoCache = new Map();
+
+function clientIp(req) {
+  return String(req.ip || '').replace(/^::ffff:/, '');
+}
+
+function trimRegion(value) {
+  return String(value || '').replace(/(省|市|自治区|特别行政区|自治州)$/u, '').trim();
+}
+
+async function lookupLocation(ip) {
+  if (!ip) return { region: '', city: '' };
+  if (ip === '::1' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) {
+    return { region: '本机', city: '' };
+  }
+  const cached = geoCache.get(ip);
+  if (cached && Date.now() - cached.at < 86_400_000) return cached.value;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const response = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return { region: '', city: '' };
+    const data = await response.json();
+    if (data.status !== 'success') return { region: '', city: '' };
+    const value = {
+      region: trimRegion(data.regionName) || trimRegion(data.country),
+      city: trimRegion(data.city),
+    };
+    geoCache.set(ip, { value, at: Date.now() });
+    if (geoCache.size > 800) geoCache.delete(geoCache.keys().next().value);
+    return value;
+  } catch {
+    return { region: '', city: '' };
+  }
+}
+
+function formatLocation(location) {
+  if (!location) return '';
+  const parts = [location.region, location.city].filter(Boolean);
+  if (parts.length === 2 && parts[0] === parts[1]) parts.pop();
+  return parts.join(' ');
+}
+
 /* ------------------------------- security ------------------------------- */
 
 function securityHeaders(req, res, next) {
@@ -402,17 +450,17 @@ function commentsFor(checkinId) {
         id: comment.id,
         content: comment.content,
         createdAt: comment.createdAt,
-        user: author ? publicUser(author) : { id: null, nickname: '已注销用户', avatar: null },
+        user: author ? publicUser(author) : (comment.userId === OWNER_ID ? OWNER_USER : { id: null, nickname: '已注销用户', avatar: null }),
       };
     });
 }
 
-function checkinView(checkin, viewerId) {
+function checkinView(checkin, viewerId, options = {}) {
   const author = db.users.find((user) => user.id === checkin.userId);
   const likes = Array.isArray(checkin.likes) ? checkin.likes : [];
   const likeCount = Number.isInteger(checkin.likeCount) ? checkin.likeCount : likes.length;
   const views = Number.isInteger(checkin.views) ? checkin.views : 0;
-  return {
+  const view = {
     id: checkin.id,
     title: checkin.title,
     content: checkin.content || '',
@@ -421,13 +469,20 @@ function checkinView(checkin, viewerId) {
     createdAt: checkin.createdAt,
     likes: likeCount,
     views,
+    pinned: Boolean(checkin.pinned),
+    location: formatLocation(checkin.location),
     liked: viewerId ? likes.includes(viewerId) : false,
     isMine: viewerId ? checkin.userId === viewerId : false,
     user: author ? publicUser(author) : { id: null, nickname: '已注销用户', avatar: null },
     comments: commentsFor(checkin.id),
   };
+  if (options.private) {
+    view.ip = checkin.ip || null;
+    view.locationRaw = checkin.location || null;
+    view.pinned = Boolean(checkin.pinned);
+  }
+  return view;
 }
-
 function recordCheckinViews(checkins, viewerId) {
   if (!viewerId) return false;
   let changed = false;
@@ -511,12 +566,25 @@ app.post('/api/auth/login', async (req, res) => {
   const key = nicknameKey(nickname);
   let user = db.users.find((item) => item.nicknameKey === key);
   const newAccount = !user;
+  const ip = clientIp(req);
 
   if (user) {
     const valid = await verifyPassword(password, user);
     if (!valid) return fail(res, 401, 'WRONG_PASSWORD', '这个网名已经被使用，密码不正确');
+    if (!user.avatar && req.body?.avatar) {
+      const savedAvatar = await saveImage(req.body.avatar, 'avatar');
+      if (!savedAvatar.error) user.avatar = savedAvatar.url;
+    }
     user.lastLoginAt = nowIso();
+    user.lastIp = ip;
   } else {
+    let avatar = null;
+    if (req.body?.avatar) {
+      const savedAvatar = await saveImage(req.body.avatar, 'avatar');
+      if (savedAvatar.error) return fail(res, 400, 'BAD_AVATAR', savedAvatar.error);
+      avatar = savedAvatar.url;
+    }
+    if (!avatar) return fail(res, 400, 'NEED_AVATAR', '第一次登录请先设置一个头像');
     const { salt, hash } = await hashPassword(password);
     user = {
       id: newId(),
@@ -524,9 +592,10 @@ app.post('/api/auth/login', async (req, res) => {
       nicknameKey: key,
       passwordSalt: salt,
       passwordHash: hash,
-      avatar: null,
+      avatar,
       createdAt: nowIso(),
       lastLoginAt: nowIso(),
+      lastIp: ip,
     };
     db.users.push(user);
   }
@@ -567,7 +636,10 @@ app.get('/api/checkins', async (req, res) => {
   const mood = typeof req.query.mood === 'string' ? req.query.mood : '';
   const limit = Math.min(Math.max(Number(req.query.limit) || 60, 1), 100);
   const visible = [...db.checkins]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    })
     .filter((item) => !mood || item.mood === mood)
     .slice(0, limit);
   if (recordCheckinViews(visible, viewer?.id)) await saveDb();
@@ -590,9 +662,14 @@ app.post('/api/checkins', requireUser, async (req, res) => {
     if (saved.error) return fail(res, 400, 'BAD_IMAGE', saved.error);
   }
 
+  const ip = clientIp(req);
+  const location = await lookupLocation(ip);
+
   const checkin = {
     id: newId(),
     userId: req.user.id,
+    ip,
+    location,
     title,
     content,
     mood,
@@ -684,8 +761,23 @@ app.post('/api/admin/logout', requireAdmin, (req, res) => {
 app.get('/api/admin/session', (req, res) => ok(res, { loggedIn: isAdmin(req) }));
 
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
-  const posts = [...db.checkins].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50)
-    .map((item) => checkinView(item, null));
+  const posts = [...db.checkins].sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    return b.createdAt.localeCompare(a.createdAt);
+  }).slice(0, 100).map((item) => checkinView(item, null, { private: true }));
+
+  const users = [...db.users]
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .map((user) => ({
+      id: user.id,
+      nickname: user.nickname,
+      avatar: user.avatar || null,
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt || null,
+      lastIp: user.lastIp || null,
+      posts: db.checkins.filter((item) => item.userId === user.id).length,
+    }));
+
   return ok(res, {
     settings: { announcement: db.settings.announcement, updatedAt: db.settings.updatedAt },
     stats: {
@@ -694,9 +786,10 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
       comments: db.comments.length,
     },
     posts,
+    users,
+    adminIp: clientIp(req),
   });
 });
-
 app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   const announcement = cleanText(req.body?.announcement, 200);
   if (!announcement) return fail(res, 400, 'BAD_ANNOUNCEMENT', '公告内容不能为空（200 字以内）');
@@ -739,6 +832,37 @@ app.delete('/api/admin/comments/:id', requireAdmin, async (req, res) => {
   if (db.comments.length === before) return fail(res, 404, 'NOT_FOUND', '评论不存在');
   await saveDb();
   return ok(res, { deleted: true });
+});
+
+app.put('/api/admin/checkins/:id/pin', requireAdmin, async (req, res) => {
+  const checkin = db.checkins.find((item) => item.id === req.params.id);
+  if (!checkin) return fail(res, 404, 'NOT_FOUND', '动态不存在');
+  checkin.pinned = Boolean(req.body?.pinned);
+  await saveDb();
+  return ok(res, { checkin: checkinView(checkin, null, { private: true }) });
+});
+
+app.post('/api/admin/checkins/:id/comments', requireAdmin, async (req, res) => {
+  const checkin = db.checkins.find((item) => item.id === req.params.id);
+  if (!checkin) return fail(res, 404, 'NOT_FOUND', '动态不存在');
+  const content = cleanText(req.body?.content, 200);
+  if (!content) return fail(res, 400, 'BAD_COMMENT', '评论不能为空（200 字以内）');
+  const comment = { id: newId(), checkinId: checkin.id, userId: OWNER_ID, content, createdAt: nowIso() };
+  db.comments.push(comment);
+  await saveDb();
+  return ok(res, { comment: { id: comment.id, content: comment.content, createdAt: comment.createdAt, user: OWNER_USER } }, 201);
+});
+
+app.post('/api/admin/users/:id/password', requireAdmin, async (req, res) => {
+  const user = db.users.find((item) => item.id === req.params.id);
+  if (!user) return fail(res, 404, 'NOT_FOUND', '用户不存在');
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (password.length < 6 || password.length > 64) return fail(res, 400, 'BAD_PASSWORD', '新密码长度需为 6–64 位');
+  const { salt, hash } = await hashPassword(password);
+  user.passwordSalt = salt;
+  user.passwordHash = hash;
+  await saveDb();
+  return ok(res, { reset: true, userId: user.id });
 });
 
 /* -------------------------------- static -------------------------------- */

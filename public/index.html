@@ -93,6 +93,17 @@
               <button id="togglePassword" class="input-action" type="button" aria-label="显示密码">显示</button>
             </span>
           </label>
+          <div class="avatar-pick" id="loginAvatarPick">
+            <span class="avatar-pick-label">头像<span id="avatarPickState">必选</span></span>
+            <div class="avatar-options" role="group" aria-label="设置头像">
+              <button type="button" class="avatar-option avatar-option-upload" id="loginAvatarUpload" aria-label="上传自己的头像">
+                <svg><use href="#i-camera"/></svg>
+                <span class="avatar-upload-text" id="loginAvatarText">上传头像</span>
+                <img id="loginAvatarCustom" alt="" hidden>
+              </button>
+              <input id="loginAvatarInput" type="file" accept="image/*" hidden>
+            </div>
+          </div>
           <p class="form-hint"><svg><use href="#i-sparkle"/></svg> 首次使用的网名会自动创建账号，之后请用同一密码登录。</p>
           <p id="loginError" class="form-error" role="alert" hidden></p>
           <button id="loginBtn" class="btn btn-rose btn-login" type="submit">

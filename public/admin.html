@@ -95,7 +95,7 @@
           <div class="guide-list">
             <div><span>01</span><p><strong>修改公告</strong>保存后刷新网站即可看到最新文案。</p></div>
             <div><span>02</span><p><strong>管理动态</strong>可调整每条动态的点赞与浏览量，也能删除打卡和评论。</p></div>
-            <div><span>03</span><p><strong>数据保存</strong>所有数据保存在 <code>storage/</code>，请定期备份。</p></div>
+            <div><span>03</span><p><strong>数据保存</strong>接入数据库后数据存在 Postgres，本地运行则存在 <code>storage/</code>。</p></div>
           </div>
           <div class="guide-secret">
             <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
@@ -104,6 +104,14 @@
         </section>
       </div>
 
+      <section class="admin-panel users-panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">MEMBERS</span><h2>注册用户</h2></div>
+          <span class="panel-count" id="usersCount">0 人</span>
+        </div>
+        <p class="panel-desc">密码以 scrypt 加盐哈希保存，任何人都看不到原文；有成员忘记密码时，直接在这里给他重置。</p>
+        <div id="adminUserList" class="admin-user-list"></div>
+      </section>
       <section class="admin-panel posts-panel">
         <div class="panel-head">
           <div><span class="eyebrow">CONTENT</span><h2>最新打卡</h2></div>

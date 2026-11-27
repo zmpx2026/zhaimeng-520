@@ -1,4 +1,4 @@
-import { $, api, el, icon, formatRelative, setBusy, showError, avatarNode } from './js/utils.js';
+import { $, api, el, icon, formatRelative, formatCount, setBusy, showError, avatarNode } from './js/utils.js';
 
 const loginSection = $('#adminLogin');
 const dashboard = $('#adminDashboard');
@@ -52,6 +52,7 @@ async function loadOverview() {
     $('#savedState').textContent = '已同步';
     $('#savedState').classList.remove('unsaved');
     renderPosts(data.posts);
+    renderUsers(data.users || []);
   } catch (error) {
     if (error.status === 401) {
       showLogin();
@@ -72,6 +73,7 @@ function renderPosts(posts) {
   }
   posts.forEach((post) => {
     const wrap = el('div', 'admin-post-wrap');
+    if (post.pinned) wrap.classList.add('is-pinned');
     const row = el('div', 'admin-post');
     if (post.image) {
       const img = document.createElement('img');
@@ -91,11 +93,25 @@ function renderPosts(posts) {
     info.appendChild(el('p', '', post.content || '（没有填写正文）'));
     const meta = el('div', 'admin-post-meta');
     meta.appendChild(el('span', '', `${post.user.nickname} · ${formatRelative(post.createdAt)}`));
-    meta.appendChild(el('span', '', `❤ ${post.likes || 0}`));
-    meta.appendChild(el('span', '', `💬 ${post.comments?.length || 0}`));
-    meta.appendChild(el('span', '', `👁 ${post.views || 0}`));
+    meta.appendChild(el('span', '', `❤ ${formatCount(post.likes)}`));
+    meta.appendChild(el('span', '', `💬 ${formatCount(post.comments?.length || 0)}`));
+    meta.appendChild(el('span', '', `👁 ${formatCount(post.views)}`));
+    if (post.location) meta.appendChild(el('span', 'admin-loc', `📍 ${post.location}`));
+    if (post.ip) meta.appendChild(el('span', 'admin-ip', `IP ${post.ip}`));
     info.appendChild(meta);
     row.appendChild(info);
+
+    const tools = el('div', 'admin-post-tools');
+
+    const pin = el('button', `admin-tool-btn ${post.pinned ? 'is-on' : ''}`, post.pinned ? '取消置顶' : '置顶');
+    pin.type = 'button';
+    pin.addEventListener('click', () => togglePin(post, pin));
+    tools.appendChild(pin);
+
+    const talk = el('button', 'admin-tool-btn', '评论');
+    talk.type = 'button';
+    talk.setAttribute('aria-expanded', 'false');
+    tools.appendChild(talk);
 
     const del = el('button', 'admin-post-delete');
     del.type = 'button';
@@ -103,7 +119,8 @@ function renderPosts(posts) {
     del.setAttribute('aria-label', '删除动态');
     del.appendChild(icon('trash'));
     del.addEventListener('click', () => deletePost(post));
-    row.appendChild(del);
+    tools.appendChild(del);
+    row.appendChild(tools);
     wrap.appendChild(row);
 
     const editor = el('div', 'admin-stat-editor');
@@ -136,27 +153,137 @@ function renderPosts(posts) {
     editor.appendChild(saveStats);
     wrap.appendChild(editor);
 
-    if (post.comments?.length) {
-      const comments = el('div', 'admin-comments');
-      post.comments.forEach((comment) => {
-        const commentRow = el('div', 'admin-comment-row');
-        commentRow.appendChild(avatarNode(comment.user, 'avatar avatar-xs'));
-        const text = el('p', '', '');
-        text.appendChild(el('strong', '', `${comment.user.nickname}：`));
-        text.appendChild(document.createTextNode(comment.content));
-        commentRow.appendChild(text);
-        const remove = el('button', 'admin-comment-delete', '删除');
-        remove.type = 'button';
-        remove.addEventListener('click', () => deleteComment(comment, post));
-        commentRow.appendChild(remove);
-        comments.appendChild(commentRow);
-      });
-      wrap.appendChild(comments);
-    }
+    const box = el('div', 'admin-comments-box');
+    box.hidden = true;
+    const commentList = el('div', 'admin-comments');
+    box.appendChild(commentList);
+    const form = el('form', 'admin-comment-form');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 200;
+    input.placeholder = '以「宅萌飘雪」的身份评论…';
+    input.setAttribute('aria-label', '评论内容');
+    const send = el('button', 'admin-comment-send', '发送');
+    send.type = 'submit';
+    form.append(input, send);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (!value) { input.focus(); return; }
+      send.disabled = true;
+      try {
+        const data = await api(`/api/admin/checkins/${post.id}/comments`, { method: 'POST', body: { content: value } });
+        post.comments = [...(post.comments || []), data.comment];
+        input.value = '';
+        fillComments(commentList, post);
+        talk.textContent = `评论 ${formatCount(post.comments.length)}`;
+        toast('评论已发布');
+      } catch (error) {
+        toast(error.message, true);
+      } finally {
+        send.disabled = false;
+      }
+    });
+    box.appendChild(form);
+    fillComments(commentList, post);
+    talk.textContent = `评论 ${formatCount(post.comments?.length || 0)}`;
+    talk.addEventListener('click', () => {
+      box.hidden = !box.hidden;
+      talk.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+      if (!box.hidden) input.focus({ preventScroll: true });
+    });
+    wrap.appendChild(box);
     list.appendChild(wrap);
   });
 }
 
+function fillComments(container, post) {
+  container.textContent = '';
+  if (!post.comments?.length) {
+    container.appendChild(el('p', 'admin-comment-empty', '还没有评论，写第一条吧。'));
+    return;
+  }
+  post.comments.forEach((comment) => {
+    const commentRow = el('div', 'admin-comment-row');
+    commentRow.appendChild(avatarNode(comment.user, 'avatar avatar-xs'));
+    const text = el('p', '', '');
+    text.appendChild(el('strong', '', `${comment.user.nickname}：`));
+    text.appendChild(document.createTextNode(comment.content));
+    commentRow.appendChild(text);
+    const remove = el('button', 'admin-comment-delete', '删除');
+    remove.type = 'button';
+    remove.addEventListener('click', () => deleteComment(comment, post));
+    commentRow.appendChild(remove);
+    container.appendChild(commentRow);
+  });
+}
+
+async function togglePin(post, button) {
+  const next = !post.pinned;
+  button.disabled = true;
+  try {
+    const data = await api(`/api/admin/checkins/${post.id}/pin`, { method: 'PUT', body: { pinned: next } });
+    post.pinned = data.checkin.pinned;
+    button.textContent = post.pinned ? '取消置顶' : '置顶';
+    button.classList.toggle('is-on', post.pinned);
+    button.closest('.admin-post-wrap')?.classList.toggle('is-pinned', post.pinned);
+    toast(post.pinned ? '已置顶，首页会排在最前面' : '已取消置顶');
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderUsers(users) {
+  const list = $('#adminUserList');
+  if (!list) return;
+  list.textContent = '';
+  $('#usersCount').textContent = `${users.length} 人`;
+  if (!users.length) {
+    list.innerHTML = '<div class="admin-empty">还没有注册成员。</div>';
+    return;
+  }
+  users.forEach((user) => {
+    const row = el('div', 'admin-user-row');
+    row.appendChild(avatarNode(user, 'avatar avatar-sm'));
+    const info = el('div', 'admin-user-info');
+    info.appendChild(el('strong', '', user.nickname));
+    const lines = el('p', '', '');
+    lines.appendChild(el('span', '', `注册 ${formatFull(user.createdAt)}`));
+    lines.appendChild(el('span', '', ` 最近 ${formatFull(user.lastLoginAt)}`));
+    lines.appendChild(el('span', '', ` ${user.posts} 条动态`));
+    info.appendChild(lines);
+    const ip = el('p', 'admin-user-ip', '');
+    ip.appendChild(el('span', '', `IP ${user.lastIp || '未知'}`));
+    info.appendChild(ip);
+    row.appendChild(info);
+    const reset = el('button', 'admin-tool-btn', '重置密码');
+    reset.type = 'button';
+    reset.addEventListener('click', () => resetPassword(user));
+    row.appendChild(reset);
+    list.appendChild(row);
+  });
+}
+
+function formatFull(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function resetPassword(user) {
+  const next = window.prompt(`给「${user.nickname}」设置新密码（6–64 位）`, '');
+  if (next === null) return;
+  if (next.length < 6 || next.length > 64) { toast('密码长度需为 6–64 位', true); return; }
+  try {
+    await api(`/api/admin/users/${user.id}/password`, { method: 'POST', body: { password: next } });
+    toast(`「${user.nickname}」的密码已重置`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
 async function deletePost(post) {
   if (!window.confirm(`确定删除「${post.title}」吗？相关评论也会一起删除。`)) return;
   try {
