@@ -97,6 +97,26 @@ npm run reset:data
 
 **GitHub Pages 只能托管静态网页，不能运行这个项目的 Node 后端。** 完整功能请部署到 Railway、Render、Fly.io、云服务器或 Docker 主机。
 
+### Render（免费，能跑后端和后台）
+
+仓库里已经带好 `render.yaml`，部署时自动识别：
+
+1. 打开 <https://render.com>，用 GitHub 账号登录。
+2. 点 `New` → `Blueprint`，选择仓库 `zhaimeng-520`。
+3. 按提示填写环境变量 `ADMIN_PASSWORD`（后台密码，自己定一个）。
+4. 点 `Apply`，等待 2～3 分钟首次构建完成。
+5. 部署成功后会得到公开地址：
+   - 网站：`https://<服务名>.onrender.com`
+   - 后台：`https://<服务名>.onrender.com/admin`
+
+注意：Render 免费实例没有持久磁盘，重新部署或长时间无人访问后重启，
+数据会回到首次启动自动生成的演示内容。需要长期保存请升级到带磁盘的套餐，
+或把 `DATA_DIR` 指向一个持久卷。
+
+### 首次启动的演示数据
+
+线上数据目录为空时，服务会自动写入一套演示动态（5 位成员、11 条打卡、若干评论），
+演示账号：`雪团子` / `demo123456`。设置环境变量 `SEED_DEMO=0` 可以关闭这个行为。
 ### Docker
 
 ```bash

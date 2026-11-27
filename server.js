@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { buildDemoDb } from './scripts/demo-data.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -36,6 +37,12 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 let db = await loadDb();
 let saveChain = Promise.resolve();
+
+if (!db.users.length && !db.checkins.length && process.env.SEED_DEMO !== '0') {
+  db = await buildDemoDb();
+  await saveDb();
+  console.log('[db] 空数据目录，已自动写入演示内容');
+}
 
 function nowIso() {
   return new Date().toISOString();
