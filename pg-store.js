@@ -27,6 +27,7 @@ export function createPgStore(rawConnectionString) {
 
   async function init() {
     await pool.query('create table if not exists app_state (id smallint primary key, data jsonb not null, updated_at timestamptz not null default now())');
+    await pool.query('create table if not exists app_state_prev (id smallint primary key, data jsonb not null, updated_at timestamptz not null default now())');
     await pool.query('create table if not exists app_secrets (key text primary key, value text not null)');
     await pool.query('create table if not exists uploads (name text primary key, mime text not null, data bytea not null, created_at timestamptz not null default now())');
     // 探针：确认这张表真的能写能删，避免连上了却用不了
@@ -46,6 +47,9 @@ export function createPgStore(rawConnectionString) {
 
     async writeState(data) {
       const json = typeof data === 'string' ? data : JSON.stringify(data);
+      await pool.query(
+        'insert into app_state_prev (id, data, updated_at) select id, data, updated_at from app_state where id = 1 on conflict (id) do update set data = excluded.data, updated_at = excluded.updated_at',
+      ).catch(() => {});
       await pool.query(
         'insert into app_state (id, data, updated_at) values (1, $1::jsonb, now()) on conflict (id) do update set data = excluded.data, updated_at = now()',
         [json],

@@ -112,13 +112,18 @@ async function persistFresh(fresh) {
 }
 
 async function loadDb() {
-  let parsed = null;
-  try {
-    parsed = pgStore ? await pgStore.readState() : JSON.parse(await fsp.readFile(DB_FILE, 'utf8'));
-  } catch (error) {
-    if (error.code !== 'ENOENT') console.error('[db] 读取失败，已创建新数据文件：', error.message);
+  if (pgStore) {
+    // 数据库模式：读失败就直接启动失败，绝不能用空数据覆盖线上内容
+    const state = await pgStore.readState();
+    if (state) return normalizeDb(state);
+  } else {
+    try {
+      const raw = await fsp.readFile(DB_FILE, 'utf8');
+      return normalizeDb(JSON.parse(raw));
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error('[db] 读取失败，已创建新数据文件：', error.message);
+    }
   }
-  if (parsed) return normalizeDb(parsed);
   const fresh = {
     meta: { version: 1, createdAt: nowIso() },
     settings: { announcement: DEFAULT_ANNOUNCEMENT, updatedAt: nowIso() },
