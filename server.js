@@ -158,39 +158,75 @@ function saveDb() {
 
 const geoCache = new Map();
 
+function isPrivateIp(ip) {
+  if (!ip) return true;
+  if (ip === '::1' || ip === 'localhost') return true;
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(ip)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
+  if (/^(fc|fd|fe80)/i.test(ip) && ip.includes(':')) return true;
+  return false;
+}
+
 function clientIp(req) {
-  return String(req.ip || '').replace(/^::ffff:/, '');
+  const forwarded = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((part) => part.trim().replace(/^\[|\]$/g, '').replace(/^::ffff:/i, ''))
+    .filter(Boolean);
+  const direct = String(req.ip || '').replace(/^::ffff:/i, '').trim();
+  const chain = [...forwarded, direct].filter(Boolean);
+  return chain.find((ip) => !isPrivateIp(ip)) || chain[0] || '';
 }
 
 function trimRegion(value) {
   return String(value || '').replace(/(省|市|自治区|特别行政区|自治州)$/u, '').trim();
 }
 
+async function fetchJson(url, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const response = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': 'zhaimeng-piaoxue/1.0' } });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function rememberGeo(ip, value) {
+  const ttl = value.region || value.city ? 86_400_000 : 600_000;
+  geoCache.set(ip, { value, at: Date.now(), ttl });
+  if (geoCache.size > 800) geoCache.delete(geoCache.keys().next().value);
+  return value;
+}
+
 async function lookupLocation(ip) {
   if (!ip) return { region: '', city: '' };
-  if (ip === '::1' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) {
-    return { region: '本机', city: '' };
+  if (isPrivateIp(ip)) {
+    return process.env.RENDER ? { region: '', city: '' } : { region: '本机', city: '' };
   }
   const cached = geoCache.get(ip);
-  if (cached && Date.now() - cached.at < 86_400_000) return cached.value;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    const response = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city`, { signal: controller.signal });
-    clearTimeout(timer);
-    if (!response.ok) return { region: '', city: '' };
-    const data = await response.json();
-    if (data.status !== 'success') return { region: '', city: '' };
+  if (cached && Date.now() - cached.at < (cached.ttl || 86_400_000)) return cached.value;
+
+  const primary = await fetchJson(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city`, 3000);
+  if (primary && primary.status === 'success') {
     const value = {
-      region: trimRegion(data.regionName) || trimRegion(data.country),
-      city: trimRegion(data.city),
+      region: trimRegion(primary.regionName) || trimRegion(primary.country),
+      city: trimRegion(primary.city),
     };
-    geoCache.set(ip, { value, at: Date.now() });
-    if (geoCache.size > 800) geoCache.delete(geoCache.keys().next().value);
-    return value;
-  } catch {
-    return { region: '', city: '' };
+    if (value.region || value.city) return rememberGeo(ip, value);
   }
+
+  const fallback = await fetchJson(`https://ip.zxinc.org/api.php?type=json&ip=${encodeURIComponent(ip)}`, 3000);
+  const head = String(fallback?.data?.location || '').split(/\s+/)[0] || '';
+  const parts = head.split(/[–\-]/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const value = { region: trimRegion(parts[1]), city: trimRegion(parts[2] || '') };
+    if (value.region || value.city) return rememberGeo(ip, value);
+  }
+  return rememberGeo(ip, { region: '', city: '' });
 }
 
 function formatLocation(location) {
@@ -557,7 +593,7 @@ app.use('/api', csrfGuard);
 /* --------------------------------- auth --------------------------------- */
 
 app.post('/api/auth/login', async (req, res) => {
-  if (!rateLimit(`login:${req.ip}`, 20, 60_000)) return fail(res, 429, 'TOO_MANY', '操作太频繁，请稍后再试');
+  if (!rateLimit(`login:${clientIp(req)}`, 20, 60_000)) return fail(res, 429, 'TOO_MANY', '操作太频繁，请稍后再试');
   const nickname = normalizeNickname(req.body?.nickname);
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!validNickname(nickname)) return fail(res, 400, 'BAD_NICKNAME', '网名需为 2–16 个字符，支持中英文、数字、常用符号与 Emoji');
@@ -619,7 +655,7 @@ app.get('/api/me', (req, res) => {
 });
 
 app.post('/api/me/avatar', requireUser, async (req, res) => {
-  if (!rateLimit(`avatar:${req.ip}`, 10, 60_000)) return fail(res, 429, 'TOO_MANY', '上传太频繁，请稍后再试');
+  if (!rateLimit(`avatar:${clientIp(req)}`, 10, 60_000)) return fail(res, 429, 'TOO_MANY', '上传太频繁，请稍后再试');
   const saved = await saveImage(req.body?.image, 'avatar');
   if (saved.error) return fail(res, 400, 'BAD_IMAGE', saved.error);
   const old = req.user.avatar;
@@ -749,7 +785,7 @@ app.post('/api/admin/login', rateLimitAdmin, async (req, res) => {
 });
 
 function rateLimitAdmin(req, res, next) {
-  if (!rateLimit(`admin:${req.ip}`, 8, 60_000)) return fail(res, 429, 'TOO_MANY', '尝试次数过多，请一分钟后再试');
+  if (!rateLimit(`admin:${clientIp(req)}`, 8, 60_000)) return fail(res, 429, 'TOO_MANY', '尝试次数过多，请一分钟后再试');
   next();
 }
 
