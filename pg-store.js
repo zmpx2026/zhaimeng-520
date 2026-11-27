@@ -8,7 +8,11 @@ const isLocal = (url) => /@(localhost|127\.0\.0\.1)[:/]/.test(url);
  * Postgres 存储：整份站点数据存在 app_state 一行里，上传的图片存在 uploads 表。
  * 这样重新部署时数据不会跟着临时磁盘一起消失。
  */
-export function createPgStore(connectionString) {
+export function createPgStore(rawConnectionString) {
+  // 去掉 node-postgres 不一定支持的参数，避免连接串直接解析失败
+  const connectionString = rawConnectionString
+    .replace(/([?&])channel_binding=[^&]*/g, '$1')
+    .replace(/[?&]$/, '');
   const pool = new Pool({
     connectionString,
     max: 4,
@@ -25,6 +29,11 @@ export function createPgStore(connectionString) {
     await pool.query('create table if not exists app_state (id smallint primary key, data jsonb not null, updated_at timestamptz not null default now())');
     await pool.query('create table if not exists app_secrets (key text primary key, value text not null)');
     await pool.query('create table if not exists uploads (name text primary key, mime text not null, data bytea not null, created_at timestamptz not null default now())');
+    // 探针：确认这张表真的能写能删，避免连上了却用不了
+    await pool.query('insert into app_state (id, data) values (-1, $1::jsonb) on conflict (id) do update set data = excluded.data', [JSON.stringify({ probe: true })]);
+    await pool.query('delete from app_state where id = -1');
+    await pool.query('insert into uploads (name, mime, data) values ($1, $2, $3)', ['__probe__.bin', 'application/octet-stream', Buffer.from([0])]).catch(() => {});
+    await pool.query('delete from uploads where name = $1', ['__probe__.bin']);
   }
 
   return {
