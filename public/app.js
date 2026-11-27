@@ -453,7 +453,26 @@ function openProfile() {
   if (!state.user) return;
   applyUser();
   updateProfileStats();
+  const locationInput = $('#profileLocation');
+  if (locationInput) locationInput.value = state.user.location || '';
   openModal('profileModal');
+}
+
+async function saveLocation() {
+  const input = $('#profileLocation');
+  const value = input.value.trim().replace(/\s+/g, ' ');
+  const btn = $('#saveLocationBtn');
+  setBusy(btn, true, '保存中');
+  try {
+    const data = await api('/api/me/location', { method: 'POST', body: { location: value } });
+    state.user = data.user;
+    input.value = data.user.location || '';
+    toast(value ? `归属地已设为 ${value}` : '已恢复按 IP 自动显示');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    setBusy(btn, false);
+  }
 }
 
 async function handleAvatar(file) {
@@ -532,6 +551,7 @@ function bindEvents() {
   $('#changeAvatarBtn').addEventListener('click', () => $('#avatarInput').click());
   $('#avatarInput').addEventListener('change', (event) => handleAvatar(event.target.files?.[0]));
   $('#logoutBtn').addEventListener('click', logout);
+  $('#saveLocationBtn').addEventListener('click', saveLocation);
 
   document.addEventListener('click', (event) => {
     const close = event.target.closest('[data-close]');

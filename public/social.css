@@ -378,6 +378,12 @@ p, h1, h2, h3, h4, figure { margin: 0; }
 .settings-row .chev { width: 14px; height: 14px; color: #b8b2b8; }
 .logout-row .settings-icon { color: #b77b8a; background: #fbf2f5; }
 .logout-row .settings-copy strong { color: #a36374; }
+.location-edit { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.location-edit input { width: 92px; height: 28px; padding: 0 9px; border-radius: 9px; border: 1px solid #f0e3ea; background: #fff; font-size: 11px; color: #4a4048; }
+.location-edit input::placeholder { color: #c4b8c0; }
+.location-edit input:focus { outline: none; border-color: #eab4c9; box-shadow: 0 0 0 3px rgba(233,120,157,.12); }
+.location-edit button { height: 28px; padding: 0 10px; border-radius: 9px; border: 0; background: #fbe7ef; color: #b4637f; font-size: 10.5px; font-weight: 650; cursor: pointer; }
+.location-edit button:disabled { opacity: .6; }
 
 /* ------------------------------- lightbox ------------------------------- */
 .lightbox { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 26px; background: rgba(31,20,27,.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); animation: fadeIn .2s ease; }

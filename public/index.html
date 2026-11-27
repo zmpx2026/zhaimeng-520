@@ -25,6 +25,7 @@
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9H5Z"/><path d="m17 9 4 6M21 9l-4 6"/></symbol>
+    <symbol id="i-location" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.6"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M9 12h10"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
@@ -245,6 +246,14 @@
         <div><strong id="profilePosts">0</strong><span>发布</span></div>
         <div><strong id="profileLikes">0</strong><span>获赞</span></div>
         <div><strong id="profileDays">0</strong><span>活跃天数</span></div>
+      </div>
+      <div class="settings-row location-row">
+        <span class="settings-icon"><svg><use href="#i-location"/></svg></span>
+        <span class="settings-copy"><strong>归属地</strong><small>不填则按 IP 自动显示</small></span>
+        <span class="location-edit">
+          <input id="profileLocation" type="text" maxlength="20" placeholder="江苏 苏州" aria-label="自定义归属地">
+          <button id="saveLocationBtn" type="button">保存</button>
+        </span>
       </div>
       <button id="profileMusicRow" class="settings-row" type="button">
         <span class="settings-icon"><svg><use href="#i-music"/></svg></span>

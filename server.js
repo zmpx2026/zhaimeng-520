@@ -402,6 +402,7 @@ function publicUser(user) {
     id: user.id,
     nickname: user.nickname,
     avatar: user.avatar || null,
+    location: user.location || '',
     createdAt: user.createdAt,
   };
 }
@@ -665,6 +666,16 @@ app.post('/api/me/avatar', requireUser, async (req, res) => {
   return ok(res, { user: publicUser(req.user) });
 });
 
+app.post('/api/me/location', requireUser, async (req, res) => {
+  if (!rateLimit(`location:${req.user.id}`, 10, 60_000)) return fail(res, 429, 'TOO_MANY', '改太频繁啦，稍后再试');
+  const raw = normalizeNickname(req.body?.location || '');
+  const length = Array.from(raw).length;
+  if (raw && (length < 2 || length > 20)) return fail(res, 400, 'BAD_LOCATION', '归属地需为 2–20 个字符');
+  req.user.location = raw;
+  await saveDb();
+  return ok(res, { user: publicUser(req.user) });
+});
+
 /* -------------------------------- checkins ------------------------------- */
 
 app.get('/api/checkins', async (req, res) => {
@@ -699,7 +710,7 @@ app.post('/api/checkins', requireUser, async (req, res) => {
   }
 
   const ip = clientIp(req);
-  const location = await lookupLocation(ip);
+  const location = req.user.location ? { region: req.user.location, city: '' } : await lookupLocation(ip);
 
   const checkin = {
     id: newId(),
