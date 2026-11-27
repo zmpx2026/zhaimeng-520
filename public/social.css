@@ -587,8 +587,8 @@ html[data-theme="dark"] .toast { background: rgba(35,36,48,.94); }
 /* --------------------------- leaderboard ---------------------------- */
 .lb-entry { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 12px; padding: 11px 13px; border-radius: 16px; background: linear-gradient(135deg,#fff,#fff6fa); border: 1px solid rgba(233,120,157,.16); box-shadow: 0 8px 22px rgba(190,110,140,.1); text-align: left; transition: transform .18s, box-shadow .18s; }
 .lb-entry:active { transform: scale(.985); }
-.lb-entry-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: #fff; background: linear-gradient(145deg,#f7bd5e,#e08a2c); box-shadow: 0 6px 14px rgba(224,138,44,.3); flex: 0 0 auto; }
-.lb-entry-icon svg { width: 18px; height: 18px; }
+.lb-entry-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; overflow: hidden; background: linear-gradient(145deg,#f7e2c0,#f3c9a8); box-shadow: 0 6px 14px rgba(224,170,120,.3); flex: 0 0 auto; }
+.lb-entry-icon img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; border-radius: inherit; }
 .lb-entry-text { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; color: #7d4a5f; line-height: 1.45; }
 .lb-entry-chev { width: 15px; height: 15px; color: #cda6b7; flex: 0 0 auto; }
 
