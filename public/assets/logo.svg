@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7476f1"/><stop offset=".55" stop-color="#8c7cf3"/><stop offset="1" stop-color="#b59cff"/></linearGradient>
+    <radialGradient id="shine" cx="28%" cy="18%" r="75%"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#3f3c8f" flood-opacity=".3"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="126" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="126" fill="url(#shine)"/>
+  <g transform="translate(256 256)" stroke="#fff" stroke-width="18" stroke-linecap="round" fill="none" filter="url(#shadow)">
+    <path d="M0-118V118M-102-59 102 59M102-59-102 59"/>
+    <path d="M0-118-35-83M0-118l35 35M0 118-35 83M0 118l35-35"/>
+    <path d="M-102-59-140-51M-102-59l-8-38M102 59l38-8M102 59l8 38"/>
+    <path d="M102-59l38 8M102-59l8-38M-102 59l-38 8M-102 59l-8 38"/>
+    <circle cx="0" cy="0" r="15" fill="#fff" stroke="none"/>
+  </g>
+</svg>

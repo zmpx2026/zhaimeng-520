@@ -1,0 +1,516 @@
+import {
+  $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
+  toast, setBusy, showError, compressImage,
+} from './js/utils.js';
+import { renderPost, renderFeedEmpty, MOODS } from './js/render.js';
+
+const state = {
+  user: null,
+  stats: null,
+  site: { announcement: '雪落无声，认真生活的你值得被看见。' },
+  checkins: [],
+  commentsOpen: new Set(),
+  composeImage: null,
+  mood: 'life',
+  musicOn: false,
+  entering: false,
+};
+
+const bgm = $('#bgm');
+bgm.volume = 0.95;
+
+init();
+
+function init() {
+  document.body.classList.add('welcome-open');
+  initPetals();
+  bindEvents();
+  boot();
+}
+
+function initPetals() {
+  const layer = $('#petalLayer');
+  if (!layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const count = window.innerWidth < 700 ? 15 : 24;
+  for (let i = 0; i < count; i += 1) {
+    const isSnow = i % 5 === 0;
+    const node = el('span', isSnow ? 'snow-dot' : 'petal');
+    node.style.left = `${Math.random() * 100}%`;
+    node.style.animationDuration = `${12 + Math.random() * 14}s`;
+    node.style.animationDelay = `${-Math.random() * 22}s`;
+    node.style.setProperty('--drift', `${-80 + Math.random() * 190}px`);
+    node.style.setProperty('--o', `${0.25 + Math.random() * 0.5}`);
+    if (isSnow) {
+      const size = 2 + Math.random() * 3;
+      node.style.width = `${size}px`;
+      node.style.height = `${size}px`;
+    } else {
+      node.style.width = `${7 + Math.random() * 7}px`;
+      node.style.height = `${5 + Math.random() * 4}px`;
+    }
+    layer.appendChild(node);
+  }
+}
+
+async function boot() {
+  try {
+    const [site, me] = await Promise.all([
+      api('/api/site').catch(() => null),
+      api('/api/me').catch(() => null),
+    ]);
+    if (site) applySite(site);
+    if (me) {
+      state.user = me.user;
+      state.stats = me.stats;
+      applyUser();
+      await loadFeed();
+    }
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function applySite(site) {
+  state.site = site;
+  $('#loginAnnouncement').textContent = site.announcement;
+  $('#appAnnouncement').textContent = site.announcement;
+}
+
+function applyUser() {
+  const user = state.user;
+  if (!user) return;
+  setAvatar($('#headerAvatar'), user);
+  setAvatar($('#composeAvatar'), user);
+  setAvatar($('#profileAvatar'), user);
+  $('#composeName').textContent = user.nickname;
+  $('#profileName').textContent = user.nickname;
+  const days = Math.max(1, Math.floor((Date.now() - new Date(user.createdAt).getTime()) / 86400_000) + 1);
+  $('#profileMeta').textContent = `加入小屋的第 ${days} 天`;
+  updateProfileStats();
+}
+
+function updateProfileStats() {
+  if (!state.user) return;
+  const mine = state.checkins.filter((item) => item.user.id === state.user.id);
+  const likes = mine.reduce((sum, item) => sum + (item.likes || 0), 0);
+  $('#profilePosts').textContent = String(mine.length || state.stats?.total || 0);
+  $('#profileLikes').textContent = String(likes);
+  $('#profileDays').textContent = String(state.stats?.activeDays || 0);
+}
+
+async function loadFeed() {
+  const [feed, me, site] = await Promise.all([
+    api('/api/checkins?limit=100'),
+    api('/api/me'),
+    api('/api/site').catch(() => null),
+  ]);
+  state.checkins = feed.checkins || [];
+  state.user = me.user;
+  state.stats = me.stats;
+  if (site) applySite(site);
+  applyUser();
+  renderFeed();
+}
+
+/* ------------------------------- entrance ------------------------------- */
+
+async function enterSite() {
+  if (state.entering) return;
+  state.entering = true;
+  playMusic().catch(() => toast('浏览器拦截了音乐，点右上角音乐按钮即可开启', 'error', 3600));
+  const welcome = $('#welcome');
+  welcome.classList.add('is-leaving');
+  document.body.classList.remove('welcome-open');
+  window.setTimeout(() => welcome.classList.add('hidden'), 620);
+  if (state.user) {
+    await showApp();
+  } else {
+    showLogin();
+  }
+}
+
+async function playMusic() {
+  bgm.volume = 0.95;
+  await bgm.play();
+  updateMusicUi();
+}
+
+function updateMusicUi() {
+  state.musicOn = !bgm.paused;
+  ['#loginMusicBtn', '#musicBtn'].forEach((selector) => {
+    const btn = $(selector);
+    if (!btn) return;
+    btn.classList.toggle('is-playing', state.musicOn);
+    btn.classList.toggle('is-muted', !state.musicOn);
+    btn.setAttribute('aria-pressed', state.musicOn ? 'true' : 'false');
+  });
+  const label = $('#musicState');
+  if (label) label.textContent = state.musicOn ? '播放中' : '已暂停';
+}
+
+async function toggleMusic() {
+  if (bgm.paused) {
+    try { await playMusic(); } catch { toast('音乐播放失败，请稍后再试', 'error'); }
+  } else {
+    bgm.pause();
+    updateMusicUi();
+  }
+}
+
+function showLogin() {
+  document.body.classList.remove('is-app');
+  document.body.classList.add('login-open');
+  $('#appView').classList.add('hidden');
+  $('#loginView').classList.remove('hidden');
+  applySite(state.site);
+  window.setTimeout(() => $('#nicknameInput')?.focus(), 420);
+}
+
+async function showApp() {
+  document.body.classList.remove('login-open');
+  document.body.classList.add('is-app');
+  $('#loginView').classList.add('hidden');
+  $('#appView').classList.remove('hidden');
+  applyUser();
+  applySite(state.site);
+  if (!state.checkins.length) await loadFeed().catch(() => {});
+  renderFeed();
+  window.scrollTo({ top: 0 });
+}
+
+/* -------------------------------- login --------------------------------- */
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const nickname = $('#nicknameInput').value.trim();
+  const password = $('#passwordInput').value;
+  const errorNode = $('#loginError');
+  showError(errorNode, '');
+  if (Array.from(nickname).length < 2) return showError(errorNode, '网名至少需要 2 个字符');
+  if (password.length < 6) return showError(errorNode, '密码至少需要 6 位');
+  const btn = $('#loginBtn');
+  setBusy(btn, true, '正在进入…');
+  try {
+    const data = await api('/api/auth/login', { method: 'POST', body: { nickname, password } });
+    state.user = data.user;
+    state.stats = data.stats;
+    await loadFeed();
+    await showApp();
+    toast(data.newAccount ? `欢迎加入，${data.user.nickname}！` : `欢迎回来，${data.user.nickname}`);
+  } catch (error) {
+    showError(errorNode, error.message);
+  } finally {
+    setBusy(btn, false);
+  }
+}
+
+/* -------------------------------- feed ---------------------------------- */
+
+function renderFeed() {
+  const list = $('#feedList');
+  if (!list) return;
+  list.textContent = '';
+  if (!state.checkins.length) {
+    renderFeedEmpty(list, openCompose);
+    return;
+  }
+  state.checkins.forEach((item) => {
+    list.appendChild(renderPost(item, {
+      currentUser: state.user,
+      commentsOpen: state.commentsOpen.has(item.id),
+      onToggleComments: toggleComments,
+      onLike: toggleLike,
+      onComment: submitComment,
+      onImage: openLightbox,
+      onDelete: deletePost,
+    }));
+  });
+}
+
+function toggleComments(id) {
+  if (state.commentsOpen.has(id)) state.commentsOpen.delete(id);
+  else state.commentsOpen.add(id);
+  renderFeed();
+  if (state.commentsOpen.has(id)) {
+    window.requestAnimationFrame(() => {
+      const post = document.querySelector(`[data-checkin-id="${CSS.escape(id)}"]`);
+      post?.querySelector('.comment-form input')?.focus({ preventScroll: true });
+    });
+  }
+}
+
+async function toggleLike(item, button) {
+  try {
+    const data = await api(`/api/checkins/${item.id}/like`, { method: 'POST' });
+    item.liked = data.liked;
+    item.likes = data.likes;
+    button.classList.toggle('liked', item.liked);
+    button.setAttribute('aria-pressed', item.liked ? 'true' : 'false');
+    const count = button.querySelector('span');
+    if (count) count.textContent = String(item.likes || 0);
+    button.setAttribute('aria-label', `点赞，当前 ${item.likes || 0} 个赞`);
+    const source = state.checkins.find((row) => row.id === item.id);
+    if (source) { source.liked = item.liked; source.likes = item.likes; }
+    updateProfileStats();
+  } catch (error) {
+    toast(error.message, 'error');
+  }
+}
+
+async function submitComment(item, value, input) {
+  try {
+    const data = await api(`/api/checkins/${item.id}/comments`, { method: 'POST', body: { content: value } });
+    item.comments = item.comments || [];
+    item.comments.push(data.comment);
+    state.commentsOpen.add(item.id);
+    renderFeed();
+    window.requestAnimationFrame(() => {
+      const post = document.querySelector(`[data-checkin-id="${CSS.escape(item.id)}"]`);
+      post?.querySelector('.comment-form input')?.focus({ preventScroll: true });
+    });
+    toast('评论已送达');
+  } catch (error) {
+    toast(error.message, 'error');
+    input?.focus();
+  }
+}
+
+async function deletePost(item) {
+  if (!window.confirm('确定删除这条动态吗？相关评论也会一起删除。')) return;
+  try {
+    await api(`/api/checkins/${item.id}`, { method: 'DELETE' });
+    state.checkins = state.checkins.filter((row) => row.id !== item.id);
+    state.commentsOpen.delete(item.id);
+    renderFeed();
+    updateProfileStats();
+    toast('动态已删除');
+  } catch (error) {
+    toast(error.message, 'error');
+  }
+}
+
+function openLightbox(src, title) {
+  const img = $('#lightboxImage');
+  img.src = src;
+  img.alt = title || '动态图片';
+  $('#lightbox').classList.remove('hidden');
+  document.body.classList.add('modal-open');
+}
+
+function closeLightbox() {
+  $('#lightbox').classList.add('hidden');
+  $('#lightboxImage').removeAttribute('src');
+  if (!document.querySelector('.modal:not(.hidden)')) document.body.classList.remove('modal-open');
+}
+
+/* -------------------------------- compose -------------------------------- */
+
+function openCompose() {
+  if (!state.user) return;
+  const form = $('#composeForm');
+  form.reset();
+  state.composeImage = null;
+  state.mood = 'life';
+  $$('.mood-chip').forEach((chip) => chip.classList.toggle('active', chip.dataset.mood === 'life'));
+  $('#composeCount').textContent = '0';
+  $('#imageEmpty').classList.remove('hidden');
+  $('#imagePreview').classList.add('hidden');
+  $('#imageLoading').classList.add('hidden');
+  $('#previewImage').removeAttribute('src');
+  showError($('#composeError'), '');
+  openModal('composeModal');
+  window.setTimeout(() => $('#composeText').focus(), 360);
+}
+
+async function handleComposeImage(file) {
+  if (!file) return;
+  $('#imageEmpty').classList.add('hidden');
+  $('#imagePreview').classList.add('hidden');
+  $('#imageLoading').classList.remove('hidden');
+  try {
+    const dataUrl = await compressImage(file, { maxSize: 1800, quality: 0.86 });
+    state.composeImage = dataUrl;
+    $('#previewImage').src = dataUrl;
+    $('#imagePreview').classList.remove('hidden');
+  } catch (error) {
+    toast(error.message, 'error');
+    if (state.composeImage) $('#imagePreview').classList.remove('hidden');
+    else $('#imageEmpty').classList.remove('hidden');
+  } finally {
+    $('#imageLoading').classList.add('hidden');
+  }
+}
+
+function removeImage(event) {
+  event?.stopPropagation();
+  state.composeImage = null;
+  $('#composeImage').value = '';
+  $('#previewImage').removeAttribute('src');
+  $('#imagePreview').classList.add('hidden');
+  $('#imageEmpty').classList.remove('hidden');
+}
+
+async function submitCompose(event) {
+  event.preventDefault();
+  const text = $('#composeText').value.trim();
+  const errorNode = $('#composeError');
+  showError(errorNode, '');
+  if (!text && !state.composeImage) return showError(errorNode, '写点什么，或者添加一张图片吧');
+  const btn = $('#composeSubmit');
+  setBusy(btn, true, '正在发布…');
+  try {
+    const data = await api('/api/checkins', {
+      method: 'POST',
+      body: { title: '', content: text, mood: state.mood, image: state.composeImage || null },
+    });
+    closeModal('composeModal');
+    await loadFeed();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => {
+      const post = document.querySelector(`[data-checkin-id="${CSS.escape(data.checkin.id)}"]`);
+      if (post) {
+        post.classList.add('is-highlight');
+        window.setTimeout(() => post.classList.remove('is-highlight'), 1700);
+      }
+    }, 300);
+    toast('已发布到朋友圈');
+  } catch (error) {
+    showError(errorNode, error.message);
+  } finally {
+    setBusy(btn, false);
+  }
+}
+
+/* -------------------------------- profile -------------------------------- */
+
+function openProfile() {
+  if (!state.user) return;
+  applyUser();
+  updateProfileStats();
+  openModal('profileModal');
+}
+
+async function handleAvatar(file) {
+  if (!file) return;
+  const node = $('#profileAvatar');
+  node.style.opacity = '.45';
+  try {
+    const dataUrl = await compressImage(file, { square: true, maxSize: 640, quality: 0.86 });
+    const data = await api('/api/me/avatar', { method: 'POST', body: { image: dataUrl } });
+    state.user = data.user;
+    state.checkins.forEach((item) => {
+      if (item.user.id === state.user.id) item.user = data.user;
+      item.comments?.forEach((comment) => { if (comment.user.id === state.user.id) comment.user = data.user; });
+    });
+    applyUser();
+    renderFeed();
+    toast('头像换好啦');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    node.style.opacity = '';
+    $('#avatarInput').value = '';
+  }
+}
+
+async function logout() {
+  try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+  state.user = null;
+  state.stats = null;
+  state.checkins = [];
+  state.commentsOpen.clear();
+  closeModal('profileModal');
+  showLogin();
+  window.scrollTo({ top: 0 });
+  toast('已退出登录，期待下次见');
+}
+
+/* --------------------------------- modal --------------------------------- */
+
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  document.body.classList.add('modal-open');
+  modal.scrollTop = 0;
+}
+
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.add('hidden');
+  if (!document.querySelector('.modal:not(.hidden)')) document.body.classList.remove('modal-open');
+}
+
+/* --------------------------------- events -------------------------------- */
+
+function bindEvents() {
+  $('#enterBtn').addEventListener('click', enterSite);
+  $('#loginForm').addEventListener('submit', submitLogin);
+  $('#togglePassword').addEventListener('click', () => {
+    const input = $('#passwordInput');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    $('#togglePassword').textContent = show ? '隐藏' : '显示';
+    $('#togglePassword').setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  });
+  $('#loginMusicBtn').addEventListener('click', toggleMusic);
+  $('#musicBtn').addEventListener('click', toggleMusic);
+  $('#profileMusicRow').addEventListener('click', toggleMusic);
+  bgm.addEventListener('play', updateMusicUi);
+  bgm.addEventListener('pause', updateMusicUi);
+
+  $('#avatarBtn').addEventListener('click', openProfile);
+  $('#composeBtn').addEventListener('click', openCompose);
+  $('#profileAvatarBtn').addEventListener('click', () => $('#avatarInput').click());
+  $('#changeAvatarBtn').addEventListener('click', () => $('#avatarInput').click());
+  $('#avatarInput').addEventListener('change', (event) => handleAvatar(event.target.files?.[0]));
+  $('#logoutBtn').addEventListener('click', logout);
+
+  document.addEventListener('click', (event) => {
+    const close = event.target.closest('[data-close]');
+    if (close) { closeModal(`${close.dataset.close}Modal`); return; }
+  });
+
+  const dropzone = $('#imageDrop');
+  const imageInput = $('#composeImage');
+  dropzone.addEventListener('click', (event) => {
+    if (event.target.closest('#removeImage')) return;
+    imageInput.click();
+  });
+  dropzone.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); imageInput.click(); }
+  });
+  imageInput.addEventListener('change', (event) => handleComposeImage(event.target.files?.[0]));
+  $('#removeImage').addEventListener('click', removeImage);
+  ['dragenter', 'dragover'].forEach((name) => dropzone.addEventListener(name, (event) => {
+    event.preventDefault(); dropzone.classList.add('dragover');
+  }));
+  ['dragleave', 'drop'].forEach((name) => dropzone.addEventListener(name, (event) => {
+    event.preventDefault(); dropzone.classList.remove('dragover');
+  }));
+  dropzone.addEventListener('drop', (event) => {
+    const file = event.dataTransfer?.files?.[0];
+    if (file) handleComposeImage(file);
+  });
+
+  $$('.mood-chip').forEach((chip) => chip.addEventListener('click', () => {
+    state.mood = chip.dataset.mood;
+    $$('.mood-chip').forEach((node) => node.classList.toggle('active', node === chip));
+  }));
+  $('#composeText').addEventListener('input', (event) => {
+    $('#composeCount').textContent = String(Array.from(event.target.value).length);
+  });
+  $('#composeForm').addEventListener('submit', submitCompose);
+
+  $('#lightbox').addEventListener('click', (event) => {
+    if (event.target === $('#lightbox') || event.target.closest('.lightbox-close')) closeLightbox();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!$('#lightbox').classList.contains('hidden')) return closeLightbox();
+    const open = $$('.modal:not(.hidden)').pop();
+    if (open) closeModal(open.id);
+  });
+  window.addEventListener('beforeunload', () => bgm.pause());
+}
