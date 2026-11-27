@@ -9,7 +9,7 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/social.css?v=20261127e">
+  <link rel="stylesheet" href="/social.css?v=20261127f">
 </head>
 <body class="social-body welcome-open">
   <svg class="svg-sprite" aria-hidden="true">
@@ -42,6 +42,12 @@
 
   <section id="welcome" class="welcome" role="dialog" aria-modal="true" aria-label="欢迎">
     <div class="welcome-glow" aria-hidden="true"></div>
+    <div class="welcome-stack">
+    <div class="gaokao" aria-live="polite">
+      <span class="gaokao-kicker">2027 · 高考倒计时</span>
+      <span class="gaokao-main"><strong id="gkDays">—</strong><em>天</em></span>
+      <span class="gaokao-sub">2027 年 6 月 7 日 · 愿此去前程似锦</span>
+    </div>
     <div class="welcome-card">
       <div class="welcome-face"><img src="/assets/login-blue.jpg" alt="宅萌飘雪看板娘"></div>
       <h1>祝你天天开心！</h1>
@@ -52,6 +58,7 @@
       </button>
       <p class="welcome-quote">「世界偶尔有点冷，但在这里，我们陪你等一场花开。」</p>
       <div class="welcome-foot"><span class="sound-bars"><i></i><i></i><i></i><i></i></span> Ciallo～(∠・ω&lt; )⌒★ · 点击进入后播放雪落之音</div>
+    </div>
     </div>
   </section>
 
@@ -275,7 +282,7 @@
 
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   <audio id="bgm" src="/audio/snowfall.mp3" loop preload="none"></audio>
-  <script src="/enter.js?v=20261127e" defer></script>
-  <script src="/app.js?v=20261127e" type="module"></script>
+  <script src="/enter.js?v=20261127f" defer></script>
+  <script src="/app.js?v=20261127f" type="module"></script>
 </body>
 </html>

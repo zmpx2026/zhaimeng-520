@@ -1,5 +1,17 @@
 /* 欢迎页兜底：脚本加载失败时也能进入登录页 */
+var GAOKAO_DAY = new Date(2027, 5, 7, 0, 0, 0);
+
+function updateGaokao() {
+  var node = document.getElementById('gkDays');
+  if (!node) return;
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var days = Math.round((GAOKAO_DAY - today) / 86400000);
+  node.textContent = days > 0 ? String(days) : '0';
+}
+
 (function () {
+  updateGaokao();
   function bindFallback() {
     var btn = document.getElementById('enterBtn');
     if (!btn) return;

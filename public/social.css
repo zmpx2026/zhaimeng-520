@@ -125,6 +125,13 @@ p, h1, h2, h3, h4, figure { margin: 0; }
 .welcome-quote { margin: 17px 8px 0; color: #9b7e8c; font-size: 10px; line-height: 1.75; font-family: var(--serif); letter-spacing: .02em; }
 .welcome-foot { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 14px; color: #b494a3; font-size: 8.5px; letter-spacing: .02em; }
 .welcome-foot .sound-bars { color: #dd8eaa; }
+.welcome-stack { display: flex; flex-direction: column; align-items: center; gap: 24px; width: min(404px, 100%); }
+.gaokao { position: relative; text-align: center; padding: 16px 30px 14px; border-radius: 24px; background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.92); box-shadow: 0 20px 55px rgba(199,92,131,.22), inset 0 1px 0 #fff; backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); animation: welcomeIn .8s cubic-bezier(.19,1,.22,1) both; }
+.gaokao-kicker { display: block; font-size: 11px; font-weight: 700; letter-spacing: .34em; text-indent: .34em; color: #b9708f; }
+.gaokao-main { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 2px; line-height: .95; }
+.gaokao-main strong { font-family: "Georgia", "Didot", "Times New Roman", var(--serif); font-size: clamp(58px, 17vw, 86px); font-weight: 700; letter-spacing: -.03em; background: linear-gradient(160deg, #ff9dc1 0%, #ef6d9d 45%, #c93b70 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; filter: drop-shadow(0 8px 18px rgba(214,83,133,.32)); }
+.gaokao-main em { font-style: normal; font-size: 19px; font-weight: 700; letter-spacing: .12em; color: #a65d7d; }
+.gaokao-sub { display: block; margin-top: 4px; font-size: 10.5px; letter-spacing: .1em; color: #a5839a; font-family: var(--serif); }
 @keyframes welcomeIn { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
 
 /* -------------------------------- login -------------------------------- */
@@ -454,7 +461,10 @@ p, h1, h2, h3, h4, figure { margin: 0; }
   .compose-sheet textarea { min-height: 105px; font-size: 15px; }
   .image-drop { min-height: 112px; }
   .profile-sheet { padding-left: 21px; padding-right: 21px; }
-  .welcome { padding: 15px; }
+  .welcome { padding: 15px; overflow-y: auto; }
+  .welcome-stack { gap: 16px; }
+  .gaokao { padding: 13px 24px 12px; border-radius: 20px; }
+  .gaokao-main strong { font-size: clamp(54px, 18vw, 72px); }
   .welcome-card { padding: 25px 23px 22px; border-radius: 30px; }
   .welcome-face { width: 98px; height: 98px; }
   .welcome h1 { font-size: 28px; }

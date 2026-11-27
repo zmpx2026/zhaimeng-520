@@ -1,8 +1,8 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
-} from './js/utils.js?v=20261127e';
-import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127e';
+} from './js/utils.js?v=20261127f';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127f';
 
 const state = {
   user: null,
