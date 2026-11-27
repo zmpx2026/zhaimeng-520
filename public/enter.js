@@ -1,0 +1,26 @@
+/* 欢迎页兜底：脚本加载失败时也能进入登录页 */
+(function () {
+  function bindFallback() {
+    var btn = document.getElementById('enterBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      if (window.__zmBooted) return;
+      var welcome = document.getElementById('welcome');
+      var login = document.getElementById('loginView');
+      if (welcome) welcome.classList.add('hidden');
+      document.body.classList.remove('welcome-open');
+      if (login) login.classList.remove('hidden');
+      var old = document.getElementById('bootHint');
+      if (old) old.remove();
+      var hint = document.createElement('p');
+      hint.id = 'bootHint';
+      hint.className = 'boot-hint';
+      hint.innerHTML = '页面没有加载完整，<a href="' + location.pathname + '?v=' + Date.now() + '">点这里重新加载</a>';
+      var form = document.getElementById('loginForm');
+      if (form && form.parentNode) form.parentNode.insertBefore(hint, form);
+      else document.body.appendChild(hint);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindFallback);
+  else bindFallback();
+})();

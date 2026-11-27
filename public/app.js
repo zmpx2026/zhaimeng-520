@@ -1,8 +1,8 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
-} from './js/utils.js';
-import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js';
+} from './js/utils.js?v=20261127e';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127e';
 
 const state = {
   user: null,
@@ -27,6 +27,7 @@ function init() {
   initPetals();
   initLoginAvatar();
   bindEvents();
+  window.__zmBooted = true;
   boot();
 }
 
@@ -239,11 +240,10 @@ async function submitLogin(event) {
   showError(errorNode, '');
   if (Array.from(nickname).length < 2) return showError(errorNode, '网名至少需要 2 个字符');
   if (password.length < 6) return showError(errorNode, '密码至少需要 6 位');
-  if (!state.loginAvatar) return showError(errorNode, '先上传一个头像再进去吧');
   const btn = $('#loginBtn');
   setBusy(btn, true, '正在进入…');
   try {
-    const avatar = await resolveLoginAvatar().catch(() => null);
+    const avatar = state.loginAvatar ? await resolveLoginAvatar().catch(() => null) : null;
     const data = await api('/api/auth/login', { method: 'POST', body: { nickname, password, avatar } });
     state.user = data.user;
     state.stats = data.stats;

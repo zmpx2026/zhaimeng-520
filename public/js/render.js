@@ -1,4 +1,4 @@
-import { el, icon, avatarNode, formatRelative, formatCount } from './utils.js';
+import { el, icon, avatarNode, formatRelative, formatCount } from './utils.js?v=20261127e';
 
 export const MOODS = {
   study: { label: '学习', emoji: '📖' },

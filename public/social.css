@@ -86,6 +86,9 @@ p, h1, h2, h3, h4, figure { margin: 0; }
 .form-hint { display: flex; gap: 7px; align-items: flex-start; color: #9a8e97; font-size: 10.5px; line-height: 1.65; }
 .form-hint svg { width: 13px; height: 13px; flex: 0 0 auto; margin-top: 2px; color: var(--pink); }
 .form-error { padding: 9px 11px; border-radius: 10px; color: #b74765; background: rgba(233,120,157,.1); font-size: 11.5px; }
+#loginError { font-size: 13px; font-weight: 700; line-height: 1.55; padding: 11px 13px; border-radius: 12px; background: rgba(233,120,157,.16); border: 1px solid rgba(233,120,157,.28); color: #a83c5b; }
+.boot-hint { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff0f5; color: #a35a76; font-size: 12.5px; line-height: 1.6; text-align: center; }
+.boot-hint a { color: #c2557d; text-decoration: underline; }
 :focus-visible { outline: 3px solid rgba(233,120,157,.35); outline-offset: 2px; }
 
 /* ------------------------------- welcome ------------------------------- */

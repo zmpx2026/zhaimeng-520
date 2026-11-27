@@ -1,4 +1,4 @@
-import { $, api, el, icon, formatRelative, formatCount, setBusy, showError, avatarNode } from './js/utils.js';
+import { $, api, el, icon, formatRelative, formatCount, setBusy, showError, avatarNode } from './js/utils.js?v=20261127e';
 
 const loginSection = $('#adminLogin');
 const dashboard = $('#adminDashboard');
