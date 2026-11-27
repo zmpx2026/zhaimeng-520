@@ -104,6 +104,33 @@
         </section>
       </div>
 
+      <section class="admin-panel guard-panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">ACCESS GUARD</span><h2>访问限制</h2></div>
+          <span class="panel-count" id="bansCount">0 个 IP</span>
+        </div>
+        <div class="guard-grid">
+          <div class="guard-card">
+            <h3>封禁 IP</h3>
+            <p class="panel-desc">被封禁的网络下次登录时会提示禁止登录，也无法发布动态和评论。</p>
+            <div class="guard-form">
+              <input id="banIpInput" type="text" placeholder="例如 114.114.114.114" maxlength="45" autocomplete="off">
+              <button id="banIpBtn" class="btn btn-primary" type="button">封禁</button>
+            </div>
+            <div id="banList" class="ban-list"><p class="ban-empty">还没有封禁任何 IP。</p></div>
+          </div>
+          <div class="guard-card">
+            <h3>每日发帖上限</h3>
+            <p class="panel-desc">每位成员每天最多发布几条动态，按北京时间 0 点重置。</p>
+            <div class="guard-form">
+              <input id="dailyLimitInput" type="number" min="1" max="100" step="1" value="5">
+              <button id="saveLimitBtn" class="btn btn-primary" type="button">保存上限</button>
+            </div>
+            <p class="guard-hint" id="limitState">当前上限：5 条 / 天</p>
+          </div>
+        </div>
+      </section>
+
       <section class="admin-panel users-panel">
         <div class="panel-head">
           <div><span class="eyebrow">MEMBERS</span><h2>注册用户</h2></div>

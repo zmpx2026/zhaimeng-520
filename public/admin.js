@@ -51,6 +51,10 @@ async function loadOverview() {
     updatePreview();
     $('#savedState').textContent = '已同步';
     $('#savedState').classList.remove('unsaved');
+    renderBans(data.settings.bannedIps || []);
+    const limitInput = $('#dailyLimitInput');
+    if (limitInput) limitInput.value = String(data.settings.dailyPostLimit || 5);
+    updateLimitState(data.settings.dailyPostLimit || 5);
     renderPosts(data.posts);
     renderUsers(data.users || []);
   } catch (error) {
@@ -377,6 +381,88 @@ async function saveAnnouncement() {
   }
 }
 
+function renderBans(list) {
+  const box = $('#banList');
+  const count = $('#bansCount');
+  if (count) count.textContent = `${list.length} 个 IP`;
+  if (!box) return;
+  box.textContent = '';
+  if (!list.length) {
+    box.appendChild(el('p', 'ban-empty', '还没有封禁任何 IP。'));
+    return;
+  }
+  list.forEach((entry) => {
+    const row = el('div', 'ban-row');
+    row.appendChild(el('code', '', entry.ip));
+    const btn = el('button', 'admin-tool-btn', '解封');
+    btn.type = 'button';
+    btn.addEventListener('click', () => unbanIp(entry.ip));
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+
+async function banIp() {
+  const input = $('#banIpInput');
+  const ip = input.value.trim();
+  if (!ip) {
+    input.focus();
+    toast('先填一个 IP 地址', true);
+    return;
+  }
+  const btn = $('#banIpBtn');
+  setBusy(btn, true, '封禁中');
+  try {
+    const data = await api('/api/admin/bans', { method: 'POST', body: { ip } });
+    renderBans(data.bannedIps || []);
+    input.value = '';
+    toast(`已封禁 ${ip}`);
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    toast(error.message, true);
+  } finally {
+    setBusy(btn, false);
+  }
+}
+
+async function unbanIp(ip) {
+  try {
+    const data = await api(`/api/admin/bans/${encodeURIComponent(ip)}`, { method: 'DELETE' });
+    renderBans(data.bannedIps || []);
+    toast(`已解封 ${ip}`);
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    toast(error.message, true);
+  }
+}
+
+function updateLimitState(value) {
+  const state = $('#limitState');
+  if (state) state.textContent = `当前上限：${value} 条 / 天`;
+}
+
+async function saveDailyLimit() {
+  const input = $('#dailyLimitInput');
+  const value = Number(input.value);
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    toast('请输入 1–100 的整数', true);
+    input.focus();
+    return;
+  }
+  const btn = $('#saveLimitBtn');
+  setBusy(btn, true, '保存中');
+  try {
+    const data = await api('/api/admin/limits', { method: 'PUT', body: { dailyPostLimit: value } });
+    updateLimitState(data.dailyPostLimit);
+    toast(`每日发帖上限已设为 ${data.dailyPostLimit} 条`);
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    toast(error.message, true);
+  } finally {
+    setBusy(btn, false);
+  }
+}
+
 function bindEvents() {
   $('#adminLoginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -397,6 +483,11 @@ function bindEvents() {
   });
   $('#announcementInput').addEventListener('input', updatePreview);
   $('#saveAnnouncement').addEventListener('click', saveAnnouncement);
+  $('#banIpBtn').addEventListener('click', banIp);
+  $('#banIpInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); banIp(); }
+  });
+  $('#saveLimitBtn').addEventListener('click', saveDailyLimit);
   logoutBtn.addEventListener('click', async () => {
     try { await api('/api/admin/logout', { method: 'POST' }); } catch { /* ignore */ }
     showLogin();

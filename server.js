@@ -95,6 +95,10 @@ function normalizeDb(parsed) {
   parsed.comments ||= [];
   parsed.settings ||= { announcement: DEFAULT_ANNOUNCEMENT };
   parsed.settings.announcement ||= DEFAULT_ANNOUNCEMENT;
+  if (!Array.isArray(parsed.settings.bannedIps)) parsed.settings.bannedIps = [];
+  if (!Number.isInteger(parsed.settings.dailyPostLimit) || parsed.settings.dailyPostLimit < 1 || parsed.settings.dailyPostLimit > 100) {
+    parsed.settings.dailyPostLimit = 5;
+  }
   for (const checkin of parsed.checkins) {
     if (!Array.isArray(checkin.likes)) checkin.likes = [];
     if (!Number.isInteger(checkin.likeCount) || checkin.likeCount < 0) {
@@ -236,6 +240,29 @@ function formatLocation(location) {
   const parts = [location.region, location.city].filter(Boolean);
   if (parts.length === 2 && parts[0] === parts[1]) parts.pop();
   return parts.join(' ');
+}
+
+/* --------------------------- bans & daily limit -------------------------- */
+
+const dayKeyFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function chinaDayKey(date = new Date()) {
+  return dayKeyFormatter.format(date);
+}
+
+function isValidIp(value) {
+  const ip = String(value || '').trim();
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) {
+    return ip.split('.').every((part) => Number(part) <= 255);
+  }
+  return /^[0-9a-fA-F:]{2,45}$/.test(ip) && ip.includes(':');
+}
+
+function isBannedIp(ip) {
+  if (!ip) return false;
+  return (db.settings.bannedIps || []).some((entry) => entry.ip === ip);
 }
 
 /* ------------------------------- security ------------------------------- */
@@ -606,6 +633,7 @@ app.post('/api/auth/login', async (req, res) => {
   let user = db.users.find((item) => item.nicknameKey === key);
   const newAccount = !user;
   const ip = clientIp(req);
+  if (isBannedIp(ip)) return fail(res, 403, 'IP_BANNED', '你的网络已被管理员限制登录，如有疑问请联系管理员');
 
   if (user) {
     const valid = await verifyPassword(password, user);
@@ -697,7 +725,14 @@ app.get('/api/checkins', async (req, res) => {
 });
 
 app.post('/api/checkins', requireUser, async (req, res) => {
+  if (isBannedIp(clientIp(req))) return fail(res, 403, 'IP_BANNED', '你的网络已被限制发布动态');
   if (!rateLimit(`checkin:${req.user.id}`, 12, 60_000)) return fail(res, 429, 'TOO_MANY', '打卡太频繁，休息一下再来吧');
+  const dailyLimit = db.settings.dailyPostLimit || 5;
+  if (dailyLimit > 0) {
+    const key = chinaDayKey();
+    const todayCount = db.checkins.filter((item) => item.userId === req.user.id && chinaDayKey(new Date(item.createdAt)) === key).length;
+    if (todayCount >= dailyLimit) return fail(res, 429, 'DAILY_LIMIT', `今天已经发了 ${dailyLimit} 条动态了，明天再来吧`);
+  }
   const title = cleanText(req.body?.title, 40);
   const content = cleanText(req.body?.content, 500);
   const mood = MOODS.has(req.body?.mood) ? req.body.mood : 'life';
@@ -764,6 +799,7 @@ app.delete('/api/checkins/:id', requireUser, async (req, res) => {
 });
 
 app.post('/api/checkins/:id/comments', requireUser, async (req, res) => {
+  if (isBannedIp(clientIp(req))) return fail(res, 403, 'IP_BANNED', '你的网络已被限制发表评论');
   if (!rateLimit(`comment:${req.user.id}`, 15, 60_000)) return fail(res, 429, 'TOO_MANY', '评论太快啦，慢一点说');
   const checkin = db.checkins.find((item) => item.id === req.params.id);
   if (!checkin) return fail(res, 404, 'NOT_FOUND', '这条动态不存在');
@@ -828,7 +864,12 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     }));
 
   return ok(res, {
-    settings: { announcement: db.settings.announcement, updatedAt: db.settings.updatedAt },
+    settings: {
+      announcement: db.settings.announcement,
+      updatedAt: db.settings.updatedAt,
+      dailyPostLimit: db.settings.dailyPostLimit,
+      bannedIps: db.settings.bannedIps,
+    },
     stats: {
       users: db.users.length,
       checkins: db.checkins.length,
@@ -846,6 +887,35 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   db.settings.updatedAt = nowIso();
   await saveDb();
   return ok(res, { settings: db.settings });
+});
+
+app.post('/api/admin/bans', requireAdmin, async (req, res) => {
+  const ip = String(req.body?.ip || '').trim();
+  if (!isValidIp(ip)) return fail(res, 400, 'BAD_IP', '请输入正确的 IP 地址');
+  if (!db.settings.bannedIps.some((entry) => entry.ip === ip)) {
+    db.settings.bannedIps.push({ ip, at: nowIso() });
+    await saveDb();
+  }
+  return ok(res, { bannedIps: db.settings.bannedIps });
+});
+
+app.delete('/api/admin/bans/:ip', requireAdmin, async (req, res) => {
+  const ip = String(req.params.ip || '').trim();
+  const before = db.settings.bannedIps.length;
+  db.settings.bannedIps = db.settings.bannedIps.filter((entry) => entry.ip !== ip);
+  if (db.settings.bannedIps.length === before) return fail(res, 404, 'NOT_FOUND', '这个 IP 不在封禁列表里');
+  await saveDb();
+  return ok(res, { bannedIps: db.settings.bannedIps });
+});
+
+app.put('/api/admin/limits', requireAdmin, async (req, res) => {
+  const dailyPostLimit = Number(req.body?.dailyPostLimit);
+  if (!Number.isInteger(dailyPostLimit) || dailyPostLimit < 1 || dailyPostLimit > 100) {
+    return fail(res, 400, 'BAD_LIMIT', '每日发帖上限需为 1–100 的整数');
+  }
+  db.settings.dailyPostLimit = dailyPostLimit;
+  await saveDb();
+  return ok(res, { dailyPostLimit });
 });
 
 app.put('/api/admin/checkins/:id/stats', requireAdmin, async (req, res) => {
