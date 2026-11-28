@@ -694,7 +694,8 @@ html.wx-lite .art-sparkle { animation: none; opacity: .65; }
 }
 
 @media (max-width: 768px) and (max-height: 820px) {
-  .login-art { display: none; }
+  .login-art { display: block; height: 132px; }
+  .art-main { height: 132px; border-width: 5px; border-radius: 20px; }
   .login-top { padding: 10px 0 4px; }
   .login-layout { padding: 0 0 8px; gap: 0; }
   .login-panel { padding: 16px 18px 14px; border-radius: 24px; }
@@ -712,6 +713,8 @@ html.wx-lite .art-sparkle { animation: none; opacity: .65; }
 }
 
 @media (max-width: 768px) and (max-height: 660px) {
+  .login-art { height: 104px; }
+  .art-main { height: 104px; }
   .login-panel h1 { font-size: 21px; }
   .login-panel h1 br { display: none; }
   .login-announcement { display: none; }

@@ -35,6 +35,7 @@ init();
 
 function init() {
   document.body.classList.add('welcome-open');
+  try { sessionStorage.removeItem('zm-boot-retry'); } catch { /* ignore */ }
   armMusicAutostart();
   initPetals();
   initLoginAvatar();

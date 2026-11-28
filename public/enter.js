@@ -50,14 +50,22 @@ function updateGaokao() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindFallback);
   else bindFallback();
 
-  /* 弱网/缓存异常兜底：9 秒还没启动完成就提示重试，避免一直卡住 */
+  /* 弱网/缓存异常兜底：5 秒没启动先自动重载一次，仍失败才提示手动重试 */
   window.setTimeout(function () {
     if (window.__zmBooted || document.getElementById('bootHint')) return;
+    if (document.visibilityState === 'hidden') return;
+    var retried = false;
+    try { retried = sessionStorage.getItem('zm-boot-retry') === '1'; } catch (e) { /* ignore */ }
+    if (!retried) {
+      try { sessionStorage.setItem('zm-boot-retry', '1'); } catch (e) { /* ignore */ }
+      location.replace(location.pathname + '?v=' + Date.now());
+      return;
+    }
     var hint = document.createElement('p');
     hint.id = 'bootHint';
     hint.className = 'boot-hint';
     hint.innerHTML = '加载有点慢… <a href="' + location.pathname + '?v=' + Date.now() + '">点这里重新加载</a>';
     var card = document.querySelector('#welcome .welcome-card') || document.body;
     card.appendChild(hint);
-  }, 9000);
+  }, 7000);
 })();
