@@ -24,6 +24,10 @@ export async function api(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const headers = { Accept: 'application/json', ...(options.headers || {}) };
   if (method !== 'GET' && method !== 'HEAD') headers['X-ZM-CSRF'] = '1';
+  try {
+    const savedToken = localStorage.getItem('zm-token');
+    if (savedToken) headers.Authorization = `Bearer ${savedToken}`;
+  } catch { /* ignore */ }
   if (options.body !== undefined && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(options.body);

@@ -17,7 +17,7 @@ const STORAGE_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 's
 const UPLOAD_DIR = path.join(STORAGE_DIR, 'uploads');
 const DB_FILE = path.join(STORAGE_DIR, 'db.json');
 const SECRET_FILE = path.join(STORAGE_DIR, 'secret.key');
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 180;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const COOKIE_USER = 'zm_session';
 const COOKIE_ADMIN = 'zm_admin';
@@ -373,8 +373,17 @@ function adminToken() {
   return signToken({ kind: 'admin', exp: Date.now() + 12 * 3600_000 });
 }
 
+/* 登录态同时接受 Cookie 与本机保存的 Bearer 令牌：微信清 Cookie 时也能免登录回来 */
+function requestToken(req) {
+  const cookieToken = parseCookies(req)[COOKIE_USER];
+  if (cookieToken) return cookieToken;
+  const header = req.headers.authorization || '';
+  if (header.startsWith('Bearer ')) return header.slice(7).trim();
+  return '';
+}
+
 function currentUser(req) {
-  const payload = verifyToken(parseCookies(req)[COOKIE_USER]);
+  const payload = verifyToken(requestToken(req));
   if (!payload || payload.kind !== 'user') return null;
   const user = db.users.find((item) => item.id === payload.uid);
   return user || null;
@@ -668,8 +677,9 @@ app.post('/api/auth/login', async (req, res) => {
   }
 
   await saveDb();
-  setSessionCookie(req, res, COOKIE_USER, userToken(user));
-  return ok(res, { user: publicUser(user), stats: userStats(user.id), newAccount });
+  const token = userToken(user);
+  setSessionCookie(req, res, COOKIE_USER, token);
+  return ok(res, { user: publicUser(user), stats: userStats(user.id), newAccount, token });
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -680,6 +690,8 @@ app.post('/api/auth/logout', (req, res) => {
 app.get('/api/me', (req, res) => {
   const user = currentUser(req);
   if (!user) return fail(res, 401, 'UNAUTHORIZED', '请先登录');
+  /* 用令牌自动登录成功时，顺手补回 Cookie，后续请求更稳 */
+  if (!parseCookies(req)[COOKIE_USER]) setSessionCookie(req, res, COOKIE_USER, userToken(user));
   const stats = userStats(user.id);
   const rank = leaderboard().find((row) => row.user.id === user.id)?.rank || null;
   return ok(res, { user: publicUser(user), stats: { ...stats, rank } });

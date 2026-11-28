@@ -1,7 +1,7 @@
 import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
-} from './js/utils.js?v=20261127j';
+} from './js/utils.js?v=20261128b';
 import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261128a';
 
 const state = {
@@ -73,7 +73,10 @@ async function boot() {
   try {
     const [site, me] = await Promise.all([
       api('/api/site').catch(() => null),
-      api('/api/me').catch(() => null),
+      api('/api/me').catch((error) => {
+        if (error?.status === 401) { try { localStorage.removeItem('zm-token'); } catch { /* ignore */ } }
+        return null;
+      }),
     ]);
     if (site) applySite(site);
     if (me) {
@@ -213,6 +216,11 @@ async function toggleMusic() {
 function showLogin() {
   document.body.classList.remove('is-app');
   document.body.classList.add('login-open');
+  try {
+    const savedName = localStorage.getItem('zm-nickname');
+    const nameInput = $('#nicknameInput');
+    if (savedName && nameInput && !nameInput.value) nameInput.value = savedName;
+  } catch { /* ignore */ }
   $('#appView').classList.add('hidden');
   $('#loginView').classList.remove('hidden');
   applySite(state.site);
@@ -295,6 +303,11 @@ async function submitLogin(event) {
   try {
     const avatar = state.loginAvatar ? await resolveLoginAvatar().catch(() => null) : null;
     const data = await api('/api/auth/login', { method: 'POST', body: { nickname, password, avatar } });
+    /* 记住这台设备：下次点开直接进自己的账号 */
+    try {
+      if (data.token) localStorage.setItem('zm-token', data.token);
+      localStorage.setItem('zm-nickname', data.user.nickname);
+    } catch { /* ignore */ }
     state.user = data.user;
     state.stats = data.stats;
     await loadFeed();
@@ -629,6 +642,7 @@ async function handleAvatar(file) {
 
 async function logout() {
   try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+  try { localStorage.removeItem('zm-token'); } catch { /* ignore */ }
   state.user = null;
   state.stats = null;
   state.checkins = [];
