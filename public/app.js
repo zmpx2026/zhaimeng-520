@@ -2,7 +2,7 @@ import {
   $, $$, api, el, icon, avatarNode, setAvatar, formatRelative,
   toast, setBusy, showError, compressImage, formatCount,
 } from './js/utils.js?v=20261127j';
-import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261127j';
+import { renderPost, renderComment, renderFeedEmpty, MOODS } from './js/render.js?v=20261128a';
 
 const state = {
   user: null,
@@ -21,6 +21,7 @@ const bgm = $('#bgm');
 const BGM_SRC = bgm.getAttribute('src') || '/audio/snowfall.mp3';
 bgm.volume = 0.8;
 let musicWanted = false;
+let musicUserPaused = false;
 let musicRecoverTimer = 0;
 let musicRecoverCount = 0;
 
@@ -34,6 +35,7 @@ init();
 
 function init() {
   document.body.classList.add('welcome-open');
+  armMusicAutostart();
   initPetals();
   initLoginAvatar();
   bindEvents();
@@ -144,8 +146,18 @@ async function enterSite() {
   }
 }
 
+/* 登录界面就响：先尝试自动播放，被拦截时等用户第一次触摸页面再自动开启 */
+function armMusicAutostart() {
+  document.addEventListener('pointerdown', () => {
+    if (musicUserPaused || !bgm.paused) return;
+    playMusic().catch(() => {});
+  }, { passive: true });
+  bgm.play().then(() => { musicWanted = true; updateMusicUi(); }).catch(() => {});
+}
+
 async function playMusic() {
   musicWanted = true;
+  musicUserPaused = false;
   bgm.volume = 0.8;
   try {
     await bgm.play();
@@ -192,6 +204,7 @@ async function toggleMusic() {
     try { await playMusic(); } catch { toast('音乐播放失败，请稍后再试', 'error'); }
   } else {
     musicWanted = false;
+    musicUserPaused = true;
     bgm.pause();
     updateMusicUi();
   }

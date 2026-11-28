@@ -49,4 +49,15 @@ function updateGaokao() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindFallback);
   else bindFallback();
+
+  /* 弱网/缓存异常兜底：9 秒还没启动完成就提示重试，避免一直卡住 */
+  window.setTimeout(function () {
+    if (window.__zmBooted || document.getElementById('bootHint')) return;
+    var hint = document.createElement('p');
+    hint.id = 'bootHint';
+    hint.className = 'boot-hint';
+    hint.innerHTML = '加载有点慢… <a href="' + location.pathname + '?v=' + Date.now() + '">点这里重新加载</a>';
+    var card = document.querySelector('#welcome .welcome-card') || document.body;
+    card.appendChild(hint);
+  }, 9000);
 })();

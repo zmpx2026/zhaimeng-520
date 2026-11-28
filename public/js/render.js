@@ -50,6 +50,14 @@ export function renderPost(item, options) {
     img.alt = item.title || item.content || '动态图片';
     img.loading = 'lazy';
     img.decoding = 'async';
+    /* 弱网下偶发加载失败时，静默重试一次 */
+    img.addEventListener('error', () => {
+      if (img.dataset.retry === '1') return;
+      img.dataset.retry = '1';
+      window.setTimeout(() => {
+        img.src = item.image + (item.image.includes('?') ? '&' : '?') + 'r=' + Date.now();
+      }, 700);
+    });
     wrap.appendChild(img);
     wrap.addEventListener('click', () => onImage?.(item.image, img.alt));
     wrap.addEventListener('keydown', (event) => {

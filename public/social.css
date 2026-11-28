@@ -676,3 +676,46 @@ html.wx-lite .snow-dot { box-shadow: none; }
   html.wx-lite .compose-fab { box-shadow: 0 6px 16px rgba(226,124,164,.28); }
 }
 html.wx-lite .art-sparkle { animation: none; opacity: .65; }
+
+
+/* ================= 手机端可用性加固 =================
+   1) iOS 输入框字号 <16px 会自动放大页面（看起来“滑不动、点不到按钮”），这里统一到 16px
+   2) 短屏手机隐藏装饰大图并收紧间距，登录卡一屏放得下
+   3) iOS 惯性滚动，长列表/登录页都能顺畅上下滑 */
+.social-body.login-open { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+.social-body.is-app { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+@supports (-webkit-touch-callout: none) {
+  .input-wrap input,
+  .comment-form input,
+  .location-edit input,
+  .compose-sheet textarea { font-size: 16px; }
+  .input-wrap input::placeholder { font-size: 15px; }
+}
+
+@media (max-width: 768px) and (max-height: 820px) {
+  .login-art { display: none; }
+  .login-top { padding: 10px 0 4px; }
+  .login-layout { padding: 0 0 8px; gap: 0; }
+  .login-panel { padding: 16px 18px 14px; border-radius: 24px; }
+  .login-panel h1 { font-size: clamp(22px, 6.8vw, 27px); line-height: 1.2; }
+  .jp-kicker { font-size: 8px; }
+  .login-tagline { display: none; }
+  .login-announcement { margin-top: 8px; padding: 7px 10px; }
+  .login-announcement p { font-size: 9.5px; }
+  .login-form { gap: 8px; margin-top: 9px; }
+  .avatar-option-upload { min-width: 96px; height: 32px; }
+  .avatar-option-upload .avatar-file-input { height: 100%; }
+  .btn-login { height: 46px; font-size: 13.5px; }
+  .login-foot { margin-top: 7px; }
+  .login-footer { padding: 6px 0 10px; }
+}
+
+@media (max-width: 768px) and (max-height: 660px) {
+  .login-panel h1 { font-size: 21px; }
+  .login-panel h1 br { display: none; }
+  .login-announcement { display: none; }
+  .form-hint { display: none; }
+  .login-form { gap: 7px; }
+  .btn-login { height: 44px; }
+}
